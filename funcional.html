@@ -68,6 +68,16 @@ summary{cursor:pointer;font-weight:600;color:#175795;padding-bottom:8px}
 @media screen{.chosen,[data-node]:hover>rect:first-child{stroke:#1472cc;stroke-dasharray:5 3;fill:#deefff}}
 #free{background:#175795;color:white}
 #mode{font-weight:600;color:#175795}
+#autoPalette,#palette{grid-template-columns:repeat(2,minmax(0,1fr))}
+.decisionBox{grid-column:1/-1;border:1px solid #a3c5e5;border-radius:8px;background:#f2f8ff;padding:10px;min-width:0}
+.decisionBox[hidden],.decisionBox input[hidden],.decisionBox input[hidden]+button{display:none}
+.decisionBox label{margin:0 0 8px;color:#203d60}
+.decisionBox textarea{min-height:50px}
+.decisionBox p{margin:4px 0 0}
+.decisionBox .positive{color:#08734e}
+.decisionBox .negative{color:#b2342d}
+.decisionBox .row{gap:4px}
+.decisionBox .row button{flex:none}
 </style>
 <header><b>UNIMAP</b> <a href="./">‹ Categorias</a> Fluxograma Funcional / Vertical <small id="status"></small></header>
 <nav>
@@ -85,7 +95,14 @@ summary{cursor:pointer;font-weight:600;color:#175795;padding-bottom:8px}
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
 <p>Arraste os símbolos na folha. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
-<h2>Inserir símbolo</h2><div id="palette" class="symbols"></div>
+<h2>Inserir símbolo</h2><div id="palette" class="symbols">
+<div id="freeDecision" class="decisionBox" hidden>
+<label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
+<label class="positive">Sim<select id="yesTarget"></select></label>
+<div class="row"><input id="yesAction" hidden maxlength="155" placeholder="Ação para Sim" aria-label="Ação para Sim"><button id="yesActionAdd">Criar</button></div>
+<label class="negative">Não<select id="noTarget"></select></label>
+<div class="row"><input id="noAction" hidden maxlength="155" placeholder="Ação para Não" aria-label="Ação para Não"><button id="noActionAdd">Criar</button></div>
+</div></div>
 <hr>
 <select id="pick" aria-label="Bloco selecionado"></select>
 <div id="settings">
@@ -107,13 +124,14 @@ summary{cursor:pointer;font-weight:600;color:#175795;padding-bottom:8px}
 </div>
 <label>Responsável<input id="owner" maxlength="100"></label>
 <label>Tipo de etapa<select id="type"></select></label>
-<details open><summary>Escolher símbolo da etapa</summary><div id="autoPalette" class="symbols"></div></details>
+<details open><summary>Escolher símbolo da etapa</summary><div id="autoPalette" class="symbols">
+<div id="branches" class="decisionBox" hidden>
+<label>Pergunta da decisão<textarea id="autoQuestion" maxlength="110" placeholder="Há suspeita de danos?"></textarea></label>
+<label class="positive">Sim →<textarea id="yes" maxlength="155" placeholder="Ação se a resposta for sim"></textarea></label>
+<label class="negative">Não ↓<textarea id="no" maxlength="155" placeholder="Ação se a resposta for não"></textarea></label>
+<p>Uma ação por linha. Em branco, o fluxo segue para a próxima etapa.</p>
+</div></div></details>
 <label>Atividade ou pergunta<textarea id="name" maxlength="110"></textarea></label>
-<div id="branches" hidden>
-<p>Use uma ação por linha. Deixe o caminho vazio para seguir direto à próxima etapa.</p>
-<label>Sim · caminho à direita<textarea id="yes" maxlength="155"></textarea></label>
-<label>Não · caminho abaixo<textarea id="no" maxlength="155"></textarea></label>
-</div>
 <label>Observações<textarea id="notes" rows="4" maxlength="520"></textarea></label>
 <label><input style="display:inline;width:auto" type="checkbox" id="page"> Iniciar nova página nesta etapa</label>
 <button id="add" class="primary" style="width:100%">+ Inserir etapa abaixo</button>
@@ -159,6 +177,7 @@ function edit(i,scroll=true){
  fields.forEach(k=>el(k)[k==='page'?'checked':'value']=s[k]);
  el('steps').value=i;
  markSymbol(s.type);
+ el('autoQuestion').value=s.name;
  el('branches').hidden=s.type!=='Decisão';
  el('up').disabled=i===0;
  el('down').disabled=i===doc.steps.length-1;
@@ -188,10 +207,17 @@ for(const k of [...meta,...fields])el(k).oninput=e=>{
  const s=doc.steps[selected];
  (meta.includes(k)?doc:s)[k]=k==='page'?e.target.checked:e.target.value;
  markSymbol(s.type);
+ el('autoQuestion').value=s.name;
  el('branches').hidden=s.type!=='Decisão';
  el('steps').options[selected].text=(selected+1)+'. '+(s.name||symbols[s.type]);
  persist();draw();
+ if(k==='type'&&s.type==='Decisão'){
+   el('branches').closest('details').open=true;
+   el('branches').scrollIntoView({block:'nearest'});
+   el('autoQuestion').focus({preventScroll:true});
+ }
 };
+el('autoQuestion').oninput=e=>{el('name').value=e.target.value;el('name').oninput(e)};
 el('add').onclick=()=>{doc.steps.splice(selected+1,0,step());refresh(selected+1);el('name').focus()};
 el('remove').onclick=()=>{if(confirm('Excluir esta etapa?')){doc.steps.splice(selected,1);refresh(Math.min(selected,doc.steps.length-1))}};
 function move(to){const [s]=doc.steps.splice(selected,1);doc.steps.splice(to,0,s);refresh(to)}
@@ -317,7 +343,13 @@ function draw(){
 }
 el('preview').onclick=e=>{
  const row=e.target.closest('[data-i]');
- if(row){edit(+row.dataset.i,false);el('name').focus({preventScroll:true});el('name').scrollIntoView({block:'nearest'})}
+ if(row){
+   edit(+row.dataset.i,false);
+   const decision=doc.steps[selected].type==='Decisão';
+   if(decision)el('branches').closest('details').open=true;
+   el(decision?'autoQuestion':'name').focus({preventScroll:true});
+   el(decision?'branches':'name').scrollIntoView({block:'nearest'});
+ }
 };
 // O desenho livre mantém uma cópia das etapas originais para preservar os arquivos antigos.
 // Os identificadores já usados nos arquivos JSON permanecem estáveis.
@@ -515,6 +547,7 @@ function syncFree(){
  el('pick').replaceChildren(...p.nodes.map((v,i)=>new Option(letters(i)+'. '+(v.label||symbols[v.kind]),i)));
  el('pick').value=pick;
  el('settings').hidden=!n;
+ showDecision();
  if(n){
    for(const [id,k] of Object.entries(props))el(id).value=n[k];
    el('links').replaceChildren();
@@ -536,20 +569,81 @@ function insert(kind){
  const p=pageNow(),base=current();
  const n=freeNode(kind,'',396,160,kind==='Conector'?84:kind==='Início / Fim'?126:164);
  const candidates=base?[[base.x+202,base.y],[base.x-202,base.y],[base.x,base.y+100]]:[];
+ if(!place(n,candidates))return;
+ snapshot();pick=p.nodes.push(n)-1;commitFree(true);
+ if(kind==='Decisão'){
+   el('freeDecision').scrollIntoView({block:'nearest'});el('question').focus({preventScroll:true});
+ }else el('caption').focus();
+}
+function place(n,candidates){
+ const p=pageNow();
  for(let y=162;y<1260;y+=48)for(const x of [280,516,396])candidates.push([x,y]);
  const {r,h}=geometry(n);
  for(const [x,y] of candidates){
    n.x=x;n.y=y;bound(n);
    if(p.nodes.some(m=>Math.abs(n.x-m.x)<r+geometry(m).r+18&&Math.abs(n.y-m.y)<(geometry(m).h+h)/2+22))continue;
-   snapshot();pick=p.nodes.push(n)-1;commitFree(true);el('caption').focus();return;
+   return true;
  }
  alert('Sem espaço livre. Adicione outra folha.');
 }
+const outcomes=[['Sim','yesTarget','yesAction'],['Não','noTarget','noAction']];
+const matchesTag=(edge,tag)=>edge.a===pick&&edge.tag.trim().toLowerCase()===tag.toLowerCase();
+function showDecision(){
+ const p=pageNow(),n=current(),panel=el('freeDecision');
+ panel.hidden=n?.kind!=='Decisão';
+ if(panel.hidden)return;
+ el('question').value=n.label;
+ for(const [tag,id,action] of outcomes){
+   const target=el(id),edge=p.edges.find(e=>matchesTag(e,tag));
+   target.replaceChildren(new Option('Selecionar destino…',''),new Option('+ Criar processo','new'));
+   p.nodes.forEach((m,i)=>{if(i!==pick)target.add(new Option(letters(i)+' · '+(m.label||symbols[m.kind]),i))});
+   target.value=edge?String(edge.b):'';
+   el(action).hidden=true;
+   el(action).value='';
+ }
+}
+function setOutcome(tag,destination,label=''){
+ const p=pageNow(),base=current();
+ if(base?.kind!=='Decisão')return;
+ if(destination==='new'){
+   const n=freeNode('Atividade',label,0,0,164);
+   const east=[base.x+205,base.y],west=[base.x-205,base.y],below=[base.x,base.y+(geometry(base).h+geometry(n).h)/2+45];
+   if(!place(n,tag==='Sim'?[east,west,below]:[below,east,west]))return;
+   snapshot();destination=p.nodes.push(n)-1;
+ }else snapshot();
+ const old=p.edges.find(e=>matchesTag(e,tag));
+ if(destination===''){if(old)p.edges.splice(p.edges.indexOf(old),1)}
+ else if(old)old.b=+destination;
+ else p.edges.push({a:pick,b:+destination,tag});
+ commitFree();
+}
+for(const [tag,id,action] of outcomes){
+ el(id).onchange=e=>{
+   if(e.target.value==='new'){
+     el(action).hidden=false;el(action).focus();
+   }else setOutcome(tag,e.target.value);
+ };
+ el(action).onkeydown=e=>{
+   if(e.key==='Enter'){e.preventDefault();el(action+'Add').click()}
+ };
+ el(action+'Add').onclick=()=>setOutcome(tag,'new',el(action).value.trim());
+}
+el('question').onfocus=()=>{if(el('question').value)snapshot()};
+el('question').oninput=e=>{
+ el('caption').value=e.target.value;
+ el('caption').oninput(e);
+};
+
 const props={caption:'label',kind:'kind',width:'w',person:'person',remarks:'remarks'};
 for(const [id,k] of Object.entries(props)){
  el(id).onfocus=()=>snapshot();
  el(id).oninput=e=>{
    const n=current();n[k]=id==='width'?+e.target.value:e.target.value;
+   if(id==='caption')el('question').value=n.label;
+   if(id==='kind'){
+     showDecision();
+     if(n.kind==='Decisão')el('freeDecision').scrollIntoView({block:'nearest'});
+   }
    el('pick').options[pick].text=letters(pick)+'. '+(n.label||symbols[n.kind]);draw();persist();
  };
 }
@@ -567,6 +661,7 @@ for(const kind of kinds){
      button.onclick=()=>{el('type').value=kind;el('type').dispatchEvent(new Event('input'))};
    }else button.onclick=()=>insert(kind);
    el(automatic?'autoPalette':'palette').append(button);
+   if(kind==='Entrada / Saída')el(automatic?'autoPalette':'palette').append(el(automatic?'branches':'freeDecision'));
    el(automatic?'type':'kind').add(new Option(symbols[kind],kind));
  }
 }
@@ -608,6 +703,7 @@ canvas.onpointerdown=e=>{
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:n.x,top:n.y,scale:900/box.width,moved:false};
  canvas.setPointerCapture(e.pointerId);
  syncFree();draw();
+ if(n.kind==='Decisão')el('freeDecision').scrollIntoView({block:'nearest'});
 };
 canvas.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return;
