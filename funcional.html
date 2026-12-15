@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fluxograma funcional vertical | UniMap</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e5e8ec;color:#26282d;font:14px 'Segoe UI',system-ui,sans-serif}
+header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{background:#3c3e45;color:white;padding:12px 18px}
+header b{letter-spacing:1px;border-left:4px solid #ef4845;padding-left:9px;margin-right:12px}
+header small{margin-left:auto}
+nav{padding:9px 16px;background:white;border-bottom:1px solid #ccd1d7}
+button,input,textarea,select{font:inherit;border:1px solid #cbd0d7;border-radius:5px;padding:8px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600;font-size:13px;padding:8px 12px}
+button:hover{background:#edf2fa;border-color:#8f9aab}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:#c42927;color:white;border-color:#c42927;margin-left:auto}
+.primary:hover{background:#a32020}
+main{display:grid;grid-template-columns:350px 1fr;min-height:0}
+body{display:grid;grid-template-rows:auto auto 1fr;height:100dvh}
+aside,section{overflow:auto}
+aside{background:#fafbfc;padding:16px;border-right:1px solid #cdd2da}
+section{padding:22px}
+article{background:white;margin:0 auto 22px;max-width:870px;box-shadow:0 3px 15px #24334e20}
+svg{display:block;width:100%;font-family:Arial,sans-serif;white-space:pre}
+g[data-i]{cursor:pointer}
+g[data-i]:hover .hit{fill:#eff6ff}
+g.active .hit{fill:#e9f3ff}
+h2{font-size:15px;margin:0 0 12px}
+label{display:block;font-size:13px;color:#484f59;font-weight:600;margin-bottom:10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;color:#20252c;font-weight:400}
+textarea{resize:vertical;min-height:60px}
+.row>*{flex:1;min-width:0}
+hr{border:none;border-top:1px solid #d9dde3;margin:15px 0}
+p{color:#646e7b;font-size:12px;line-height:1.5}
+#remove{color:#b22724}
+#count{margin-left:auto;font-size:13px}
+#status{font-size:12px}
+@media(max-width:760px){
+main{grid-template-columns:1fr;grid-template-rows:45% 55%}
+section{padding:10px}aside{padding:12px}nav{padding:6px;gap:4px}button{padding:7px}
+header{padding:8px;font-size:12px}header small{display:none}
+article{min-width:540px}
+}
+@page{size:A4 portrait;margin:8mm}
+@media print{
+header,nav,aside{display:none}
+body,main,section{display:block;height:auto;overflow:visible;background:white;padding:0}
+article{margin:0;box-shadow:none;width:193mm;min-width:0;max-width:none;break-inside:avoid}
+article+article{break-before:page}
+g.active .hit,g[data-i]:hover .hit{fill:white}
+}
+</style>
+<header><b>UNIMAP</b> Fluxogramas Funcionais / Vertical <small id="status"></small></header>
+<nav>
+<button id="blank">Novo</button><button id="example">Exemplo de transbordo</button>
+<button id="openFile">Abrir</button><input type="file" hidden style="display:none" id="upload" accept=".json">
+<button id="save">Salvar arquivo</button><span id="count"></span>
+<button class="primary" id="printDoc">Imprimir / PDF</button>
+</nav>
+<main>
+<aside>
+<h2>Identificação do processo</h2>
+<label>Título<input id="title" maxlength="65"></label>
+<div class="row"><label>Código<input id="code" maxlength="22"></label><label>Revisão<input id="rev" maxlength="10"></label></div>
+<hr>
+<h2>Etapas do fluxo</h2>
+<select id="steps" aria-label="Selecionar etapa"></select>
+<div class="row" style="margin:10px 0">
+<button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
+</div>
+<label>Responsável<input id="owner" maxlength="100"></label>
+<label>Tipo de etapa<select id="type"><option>Atividade</option><option>Subprocesso</option><option>Decisão</option></select></label>
+<label>Atividade ou pergunta<textarea id="name" maxlength="110"></textarea></label>
+<div id="branches" hidden>
+<p>Use uma ação por linha. Deixe o caminho vazio para seguir direto à próxima etapa.</p>
+<label>Sim · caminho à direita<textarea id="yes" maxlength="155"></textarea></label>
+<label>Não · caminho abaixo<textarea id="no" maxlength="155"></textarea></label>
+</div>
+<label>Observações<textarea id="notes" rows="4" maxlength="520"></textarea></label>
+<label><input style="display:inline;width:auto" type="checkbox" id="page"> Iniciar nova página nesta etapa</label>
+<button id="add" class="primary" style="width:100%">+ Inserir etapa abaixo</button>
+<p>Clique em uma etapa na folha para editá-la. O rascunho fica neste navegador. Salve um arquivo JSON para guardar outras versões.</p>
+</aside>
+<section id="preview" aria-label="Prévia A4"></section>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const key='unimap.functional.v1';
+const step=(name='',owner='',notes='',type='Atividade',yes='',no='',page=false)=>({name,owner,notes,type,yes,no,page});
+const fresh=()=>({title:'Novo processo',code:'',rev:'',steps:[step()]});
+const sample=()=>({title:'Processo de transbordo',code:'EXEMPLO',rev:'Rascunho',steps:[
+ step('Gerar lista de prioridades','Planejamento','Consultar a necessidade de transbordo.','Subprocesso'),
+ step('Priorizar peças com menor cobertura','Planejamento'),
+ step('Tirar listagem do sistema SAP','Logística'),
+ step('Coletar material no depósito','Operador'),
+ step('Posicionar material na ilha de transbordo','Operador'),
+ step('Meios para transbordo OK?','Operador','Verificar os recursos disponíveis.','Decisão','','Informar o líder e providenciar os recursos'),
+ step('Há suspeita de danos?','Operador / Qualidade','Registrar o parecer da Qualidade.','Decisão','Identificar, segregar e aguardar parecer\nAplicar parecer da Qualidade','',true),
+ step('Efetuar transbordo','Operador'),
+ step('Material transbordado 100%?','Operador','','Decisão','Descartar embalagens'),
+ step('Atualizar sistema','Logística','','Subprocesso')
+]});
+let doc=fresh(),selected=0;
+const meta=['title','code','rev'],fields=Object.keys(step());
+function parse(raw){
+ const d=JSON.parse(raw);
+ const valid=(obj,k)=>typeof obj[k]==='string' && (el(k).maxLength<0 || obj[k].length<=el(k).maxLength);
+ if(!meta.every(k=>valid(d,k)) || !Array.isArray(d.steps)|| !d.steps.length ||
+ !d.steps.every(s=>fields.every(k=>k==='page'?typeof s.page==='boolean':k==='type'?['Atividade','Subprocesso','Decisão'].includes(s.type):valid(s,k))))throw Error();
+ return d;
+}
+function persist(){
+ try{localStorage.setItem(key,JSON.stringify(doc));el('status').textContent='Rascunho salvo neste navegador'}
+ catch{el('status').textContent='Salve em arquivo para guardar as alterações'}
+}
+function edit(i,scroll=true){
+ selected=i;
+ const s=doc.steps[i];
+ fields.forEach(k=>el(k)[k==='page'?'checked':'value']=s[k]);
+ el('steps').value=i;
+ el('branches').hidden=s.type!=='Decisão';
+ el('up').disabled=i===0;
+ el('down').disabled=i===doc.steps.length-1;
+ el('remove').disabled=doc.steps.length===1;
+ draw();
+ if(scroll)document.querySelector('g.active').scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function refresh(i=0){
+ meta.forEach(k=>el(k).value=doc[k]);
+ el('steps').replaceChildren(...doc.steps.map((s,j)=>new Option((j+1)+'. '+(s.name||s.type),j)));
+ edit(i);persist();
+}
+function replace(next){
+ if(JSON.stringify(doc)!==JSON.stringify(fresh())&&!confirm('Substituir o rascunho atual? Salve um arquivo antes se quiser manter esta versão.'))return;
+ doc=next;refresh();
+}
+el('blank').onclick=()=>replace(fresh());
+el('example').onclick=()=>replace(sample());
+el('steps').onchange=e=>edit(+e.target.value);
+for(const k of [...meta,...fields])el(k).oninput=e=>{
+ if((k==='yes'||k==='no') && e.target.value.split('\n').filter(v=>v.trim()).length>7){
+   e.target.value=doc.steps[selected][k];alert('Use até sete ações por caminho para manter a leitura em A4.');return;
+ }
+ const s=doc.steps[selected];
+ (meta.includes(k)?doc:s)[k]=k==='page'?e.target.checked:e.target.value;
+ el('branches').hidden=s.type!=='Decisão';
+ el('steps').options[selected].text=(selected+1)+'. '+(s.name||s.type);
+ persist();draw();
+};
+el('add').onclick=()=>{doc.steps.splice(selected+1,0,step());refresh(selected+1);el('name').focus()};
+el('remove').onclick=()=>{if(confirm('Excluir esta etapa?')){doc.steps.splice(selected,1);refresh(Math.min(selected,doc.steps.length-1))}};
+function move(to){const [s]=doc.steps.splice(selected,1);doc.steps.splice(to,0,s);refresh(to)}
+el('up').onclick=()=>move(selected-1);
+el('down').onclick=()=>move(selected+1);
+el('openFile').onclick=()=>el('upload').click();
+el('upload').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{replace(parse(await file.text()))}catch{alert('Arquivo inválido. Selecione um JSON de fluxograma funcional do UniMap.')}
+ e.target.value='';
+};
+el('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
+ a.download=(doc.title||'Fluxograma')+'.unimap.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+el('printDoc').onclick=()=>window.print();
+window.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();el('save').click()}};
+// Folha em coordenadas SVG. Cada decisão e seus caminhos formam uma unidade de paginação.
+const ctx=document.createElement('canvas').getContext('2d');
+const esc=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function wrap(t,w,size=14,bold=false){
+ ctx.font=(bold?'bold ':'')+size+'px Arial';
+ const out=[];
+ for(let paragraph of t.split('\n')){
+   let line='';
+   for(const word of paragraph.trim().split(/\s+/)){
+     if(!word)continue;
+     if(line&&ctx.measureText(line+' '+word).width>w){out.push(line);line=''}
+     if(line)line+=' ';
+     for(const c of word){
+       if(ctx.measureText(line+c).width>w){out.push(line);line=''}
+       line+=c;
+     }
+   }
+   if(line)out.push(line);
+ }
+ return out;
+}
+function text(lines,x,y,size=14,bold=false,anchor='middle'){
+ return lines.map((l,j)=>`<text x="${x}" y="${y+j*(size+4)}" font-size="${size}" font-weight="${bold?700:400}" text-anchor="${anchor}" fill="#202933">${esc(l)}</text>`).join('');
+}
+const path=(d,arrow=false)=>`<path d="${d}" fill="none" stroke="#283745" stroke-width="1.4" ${arrow?'marker-end="url(#tip)"':''}/>`;
+const rect=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="white" stroke="#283745"/>`;
+function letters(i){return (i>=26?letters(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26)}
+function block(label,x,sub=false){
+ const lines=wrap(label,sub?154:184),h=Math.max(44,lines.length*18+16);
+ return {h,svg:rect(x-100,0,200,h)+(sub?path(`M${x-85} 0v${h}M${x+85} 0v${h}`):'')+text(lines,x,(h-lines.length*18)/2+14)};
+}
+const at=(y,svg)=>`<g transform="translate(0 ${y})">${svg}</g>`;
+function branch(value,x,start){
+ let y=start,svg='';
+ for(const label of value.split('\n').map(a=>a.trim()).filter(Boolean)){
+   const b=block(label,x);
+   svg+=path(`M${x} ${y}v32`,true)+at(y+32,b.svg);
+   y+=32+b.h;
+ }
+ return {svg,y};
+}
+function layout(s,i){
+ const owner=wrap(s.owner,126),notes=wrap(s.notes,215);
+ let svg='',bottom=0;
+ if(s.type==='Decisão'){
+   const lines=wrap(s.name||'Decisão',125);
+   const h=Math.max(96,lines.length*48+24),mid=h/2;
+   svg=path(`M290 0L402 ${mid}L290 ${h}L178 ${mid}Z`)+text(lines,290,mid-lines.length*9+14);
+   const left=branch(s.no,290,h),right=branch(s.yes,520,mid);
+   bottom=Math.max(left.y,right.y)+32;
+   svg+=path(`M402 ${mid}H520`)+text(['Sim'],432,mid-7,13,true)+text(['Não'],313,h+20,13,true);
+   svg+=left.svg+right.svg+path(`M290 ${left.y}V${bottom}M520 ${right.y}V${bottom}H294`,true)
+     +`<circle cx="290" cy="${bottom}" r="3" fill="#283745"/>`;
+ }else{
+   const b=block(s.name||s.type,290,s.type==='Subprocesso');
+   svg=b.svg;bottom=b.h;
+ }
+ const height=Math.max(bottom,owner.length*18,notes.length*18,46)+48;
+ const ref=notes.length?'('+letters(i).toLowerCase()+')':'';
+ return {height,svg:`<g data-i="${i}" class="${i===selected?'active':''}"><rect class="hit" x="2" y="0" width="896" height="${height}" fill="white"/>`
+   +text([String(i+1).padStart(2,'0')],14,22,13,true,'start')+text(owner,14,44,14,false,'start')
+   +text([ref],399,21,13,true)+text(notes.length?[ref]:[],654,22,13,true,'start')+text(notes,654,44,14,false,'start')
+   +path('M290 0V28',true)+at(28,svg)+path(`M290 ${28+bottom}V${height}`)+'</g>'};
+}
+function terminal(y,label,connector){
+ return `<ellipse cx="290" cy="${y}" rx="${connector?20:60}" ry="20" fill="white" stroke="#283745" stroke-width="1.5"/>`+text([label],290,y+5,14,true);
+}
+function draw(){
+ const pages=[[]];let used=0;
+ doc.steps.forEach((s,i)=>{
+   const row=layout(s,i);
+   if(used&&(s.page||used+row.height>1030)){pages.push([]);used=0}
+   pages.at(-1).push(row);used+=row.height;
+ });
+ el('count').textContent=pages.length+' × A4';
+ document.title=(doc.title||'Fluxograma funcional')+' | UniMap';
+ el('preview').innerHTML=pages.map((rows,j)=>{
+   const scale=Math.min(1,1030/rows.reduce((n,r)=>n+r.height,0));
+   let y=0,body='';
+   for(const r of rows){body+=at(y,r.svg);y+=r.height}
+   const end=174+y*scale,more=j<pages.length-1;
+   let size=20;
+   while(size>13&&wrap(doc.title,584,size,true).length>2)size--;
+   const titles=wrap(doc.title,584,size,true);
+   return `<article><svg viewBox="0 0 900 1290" xmlns="http://www.w3.org/2000/svg">
+   <defs><marker id="tip${j}" markerWidth="7" markerHeight="7" refX="6.9" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#283745"/></marker></defs>
+   ${rect(1,1,898,1288)}
+   ${text(['FLUXOGRAMA FUNCIONAL'],14,20,12,true,'start')}
+   ${text(titles,14,59-(titles.length-1)*12,size,true,'start')}
+   ${text(['Código: '+doc.code,'Revisão: '+doc.rev,'Folha '+(j+1)+' de '+pages.length],882,21,14,false,'end')}
+   <rect x="2" y="78" width="896" height="34" fill="#edf0f4"/>
+   ${text(['Responsável'],76,101,15,true)+text(['Fluxo de Atividades'],396,101,15,true)+text(['Observações'],770,101,15,true)}
+   ${terminal(146,j?letters(j-1):'INÍCIO',j>0)+path('M290 166V174')}
+   <g transform="translate(0 174) scale(1 ${scale})">${body}</g>
+   ${path('M290 '+end+'v15',true)+terminal(end+35,more?letters(j):'FIM',more)}
+   ${path('M1 78H899M1 112H899M152 78V1289M640 78V1289')}
+   </svg></article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
+ }).join('');
+}
+el('preview').onclick=e=>{
+ const row=e.target.closest('[data-i]');
+ if(row){edit(+row.dataset.i,false);el('name').focus({preventScroll:true});el('name').scrollIntoView({block:'nearest'})}
+};
+try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
+refresh();
+</script>
+</html>
