@@ -51,10 +51,20 @@ article{margin:0;box-shadow:none;width:193mm;min-width:0;max-width:none;break-in
 article+article{break-before:page}
 g.active .hit,g[data-i]:hover .hit{fill:white}
 }
+#palette{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#palette button{text-align:left;padding:7px;font-size:12px}
+#manual label,#links{margin-top:10px}
+#links button{margin:3px;color:#ad2926}
+#manual .row button{font-size:12px;padding:7px 4px}
+[data-node]{cursor:grab;touch-action:none;user-select:none}
+[data-node]:active{cursor:grabbing}
+@media screen{.chosen,[data-node]:hover>rect:first-child{stroke:#1472cc;stroke-dasharray:5 3;fill:#deefff}}
+#free{background:#175795;color:white}
+#mode{font-weight:600;color:#175795}
 </style>
 <header><b>UNIMAP</b> Fluxogramas Funcionais / Vertical <small id="status"></small></header>
 <nav>
-<button id="blank">Novo</button><button id="example">Exemplo de transbordo</button>
+<button id="free">Mover livremente</button><span id="mode" hidden>Desenho livre</span><button id="undo" disabled>Desfazer</button><button id="blank">Novo</button><button id="example">Exemplo de transbordo</button>
 <button id="openFile">Abrir</button><input type="file" hidden style="display:none" id="upload" accept=".json">
 <button id="save">Salvar arquivo</button><span id="count"></span>
 <button class="primary" id="printDoc">Imprimir / PDF</button>
@@ -65,7 +75,25 @@ g.active .hit,g[data-i]:hover .hit{fill:white}
 <label>Título<input id="title" maxlength="65"></label>
 <div class="row"><label>Código<input id="code" maxlength="22"></label><label>Revisão<input id="rev" maxlength="10"></label></div>
 <hr>
-<h2>Etapas do fluxo</h2>
+<div id="manual" hidden>
+<div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
+<p>Arraste os símbolos na folha. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
+<div id="palette"></div>
+<hr>
+<select id="pick" aria-label="Bloco selecionado"></select>
+<div id="settings">
+<label>Texto<textarea id="caption" maxlength="155"></textarea></label>
+<div class="row"><label>Símbolo<select id="kind"></select></label><label>Largura<input id="width" type="range" min="84" max="274"></label></div>
+<div class="row"><button id="west">← Esquerda</button><button id="center">Centro</button><button id="east">Direita →</button></div>
+<hr>
+<div class="row"><input id="tag" placeholder="Sim, Não…" maxlength="16" aria-label="Texto da seta"><button class="primary" id="link">Conectar</button></div>
+<div id="links"></div>
+<label>Responsável<input id="person" maxlength="100"></label>
+<label>Observações<textarea id="remarks" maxlength="520"></textarea></label>
+<button id="erase">Excluir bloco</button>
+</div>
+</div>
+<div id="automatic"><h2>Etapas do fluxo</h2><p>Para arrastar os blocos para os lados e criar novas ligações, clique em <b>Mover livremente</b>. Use Desfazer para reverter a conversão.</p>
 <select id="steps" aria-label="Selecionar etapa"></select>
 <div class="row" style="margin:10px 0">
 <button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
@@ -82,7 +110,7 @@ g.active .hit,g[data-i]:hover .hit{fill:white}
 <label><input style="display:inline;width:auto" type="checkbox" id="page"> Iniciar nova página nesta etapa</label>
 <button id="add" class="primary" style="width:100%">+ Inserir etapa abaixo</button>
 <p>Clique em uma etapa na folha para editá-la. O rascunho fica neste navegador. Salve um arquivo JSON para guardar outras versões.</p>
-</aside>
+</div></aside>
 <section id="preview" aria-label="Prévia A4"></section>
 </main>
 <script>
@@ -110,6 +138,7 @@ function parse(raw){
  const valid=(obj,k)=>typeof obj[k]==='string' && (el(k).maxLength<0 || obj[k].length<=el(k).maxLength);
  if(!meta.every(k=>valid(d,k)) || !Array.isArray(d.steps)|| !d.steps.length ||
  !d.steps.every(s=>fields.every(k=>k==='page'?typeof s.page==='boolean':k==='type'?['Atividade','Subprocesso','Decisão'].includes(s.type):valid(s,k))))throw Error();
+ if(d.free!==undefined&&!validFree(d.free))throw Error();
  return d;
 }
 function persist(){
@@ -130,12 +159,15 @@ function edit(i,scroll=true){
 }
 function refresh(i=0){
  meta.forEach(k=>el(k).value=doc[k]);
+ el('manual').hidden=el('mode').hidden=!doc.free;
+ el('automatic').hidden=el('free').hidden=!!doc.free;
+ if(doc.free){commitFree();return}
  el('steps').replaceChildren(...doc.steps.map((s,j)=>new Option((j+1)+'. '+(s.name||s.type),j)));
  edit(i);persist();
 }
 function replace(next){
  if(JSON.stringify(doc)!==JSON.stringify(fresh())&&!confirm('Substituir o rascunho atual? Salve um arquivo antes se quiser manter esta versão.'))return;
- doc=next;refresh();
+ snapshot();doc=next;pick=sheet=0;refresh();
 }
 el('blank').onclick=()=>replace(fresh());
 el('example').onclick=()=>replace(sample());
@@ -235,19 +267,23 @@ function layout(s,i){
 function terminal(y,label,connector){
  return `<ellipse cx="290" cy="${y}" rx="${connector?20:60}" ry="20" fill="white" stroke="#283745" stroke-width="1.5"/>`+text([label],290,y+5,14,true);
 }
-function draw(){
+function paginate(){
  const pages=[[]];let used=0;
  doc.steps.forEach((s,i)=>{
    const row=layout(s,i);
    if(used&&(s.page||used+row.height>1030)){pages.push([]);used=0}
-   pages.at(-1).push(row);used+=row.height;
+   row.index=i;pages.at(-1).push(row);used+=row.height;
  });
+ return pages;
+}
+function draw(){
+ const pages=doc.free||paginate();
  el('count').textContent=pages.length+' × A4';
  document.title=(doc.title||'Fluxograma funcional')+' | UniMap';
  el('preview').innerHTML=pages.map((rows,j)=>{
-   const scale=Math.min(1,1030/rows.reduce((n,r)=>n+r.height,0));
+   const scale=doc.free?1:Math.min(1,1030/rows.reduce((n,r)=>n+r.height,0));
    let y=0,body='';
-   for(const r of rows){body+=at(y,r.svg);y+=r.height}
+   if(!doc.free)for(const r of rows){body+=at(y,r.svg);y+=r.height}
    const end=174+y*scale,more=j<pages.length-1;
    let size=20;
    while(size>13&&wrap(doc.title,584,size,true).length>2)size--;
@@ -260,9 +296,10 @@ function draw(){
    ${text(['Código: '+doc.code,'Revisão: '+doc.rev,'Folha '+(j+1)+' de '+pages.length],882,21,14,false,'end')}
    <rect x="2" y="78" width="896" height="34" fill="#edf0f4"/>
    ${text(['Responsável'],76,101,15,true)+text(['Fluxo de Atividades'],396,101,15,true)+text(['Observações'],770,101,15,true)}
-   ${terminal(146,j?letters(j-1):'INÍCIO',j>0)+path('M290 166V174')}
+   ${doc.free?renderPage(rows,j):`   ${terminal(146,j?letters(j-1):'INÍCIO',j>0)+path('M290 166V174')}
    <g transform="translate(0 174) scale(1 ${scale})">${body}</g>
    ${path('M290 '+end+'v15',true)+terminal(end+35,more?letters(j):'FIM',more)}
+`}
    ${path('M1 78H899M1 112H899M152 78V1289M640 78V1289')}
    </svg></article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
  }).join('');
@@ -271,6 +308,273 @@ el('preview').onclick=e=>{
  const row=e.target.closest('[data-i]');
  if(row){edit(+row.dataset.i,false);el('name').focus({preventScroll:true});el('name').scrollIntoView({block:'nearest'})}
 };
+// O desenho livre mantém uma cópia das etapas originais para preservar os arquivos antigos.
+const kinds=['Atividade','Decisão','Subprocesso','Início / Fim','Documento','Entrada / Saída','Banco de dados','Arquivo lateral','Conector','Nota'];
+const freeNode=(kind,label,x,y,w=166,person='',remarks='')=>({kind,label,x,y,w,person,remarks});
+const emptyPage=()=>({nodes:[],edges:[]});
+let sheet=0,pick=0,linking=false,drag=null;
+const pageNow=()=>doc.free[sheet], current=()=>pageNow().nodes[pick];
+const undo=[];
+function snapshot(){
+ undo.push(JSON.stringify({doc,sheet,pick}));
+ if(undo.length>35)undo.shift();
+ el('undo').disabled=false;
+}
+el('undo').onclick=()=>{
+ if(!undo.length)return;
+ ({doc,sheet,pick}=JSON.parse(undo.pop()));
+ el('undo').disabled=!undo.length;
+ refresh();
+};
+function validFree(pages){
+ const str=(v,n)=>typeof v==='string'&&v.length<=n;
+ return Array.isArray(pages)&&pages.length&&pages.every(p=>Array.isArray(p.nodes)&&Array.isArray(p.edges)&&
+ p.nodes.every(n=>kinds.includes(n.kind)&&str(n.label,155)&&str(n.person,100)&&str(n.remarks,520)&&
+ [n.x,n.y,n.w].every(Number.isFinite)&&n.w>=84&&n.w<=274)&&
+ p.edges.every(e=>Number.isInteger(e.a)&&Number.isInteger(e.b)&&p.nodes[e.a]&&p.nodes[e.b]&&str(e.tag,16)));
+}
+function convert(){
+ snapshot();
+ const pages=paginate();
+ doc.free=pages.map((rows,j)=>{
+   const p=emptyPage();
+   const add=(...args)=>p.nodes.push(freeNode(...args))-1;
+   const wire=(a,b,tag='')=>p.edges.push({a,b,tag});
+   let ends=[[add(j?'Conector':'Início / Fim',j?letters(j-1):'Início',286,145,j?84:120),'']];
+   let y=196;
+   for(const row of rows){
+     const s=doc.steps[row.index],decision=s.type==='Decisão';
+     const id=add(s.type,s.name,286,y,202,s.owner,s.notes);
+     if(row.index===selected){sheet=j;pick=id}
+     const h=geometry(p.nodes[id]).h;
+     p.nodes[id].y+=h/2;
+     for(const [a,t] of ends)wire(a,id,t);
+     ends=[];
+     let end=y+h;
+     if(decision){
+       for(const [value,x,tag] of [[s.no,286,'Não'],[s.yes,523,'Sim']]){
+         let prev=id,t=tag,top=y+(tag==='Sim'?h/2:h);
+         for(const label of value.split('\n').map(v=>v.trim()).filter(Boolean)){
+           const b=add('Atividade',label,x,0,188);
+           const bh=geometry(p.nodes[b]).h;
+           p.nodes[b].y=top+30+bh/2;
+           top+=30+bh;
+           wire(prev,b,t);prev=b;t='';
+         }
+         ends.push([prev,t]);end=Math.max(end,top);
+       }
+     }else ends.push([id,'']);
+     y=Math.max(y+row.height,end+40);
+   }
+   const more=j<pages.length-1;
+   const finish=add(more?'Conector':'Início / Fim',more?letters(j):'Fim',286,y+20,more?84:120);
+   for(const [a,t] of ends)wire(a,finish,t);
+   if(y>1220)for(const n of p.nodes)n.y=145+(n.y-145)*1075/(y-145);
+   return p;
+ });
+ refresh();
+}
+function geometry(n){
+ const w=n.w,k=n.kind;
+ const diamond=k==='Decisão',circle=k==='Conector';
+ const lines=wrap(n.label||k,w*(diamond?.62:circle?.71:.94)-(k==='Arquivo lateral'?36:k==='Subprocesso'?30:12),13);
+ const h=Math.max(44,diamond?Math.max(86,lines.length*42+12):lines.length*17+(['Banco de dados','Documento'].includes(k)?34:18));
+ const r=circle?Math.max(21,Math.min(w/2,lines.length*12+12)):w/2;
+ return {lines,r,h:circle?Math.max(h,2*r):h};
+}
+function bound(n){
+ const {r,h}=geometry(n);
+ n.x=Math.min(622-r,Math.max(170+r,n.x));
+ n.y=Math.min(1274-h/2,Math.max(123+h/2,n.y));
+}
+function symbol(n,i,j){
+ const {lines,r,h}=geometry(n),b=h/2;
+ let shape=rect(-r,-b,2*r,h);
+ const curve=d=>'<path d="'+d+'" stroke="#283745" fill="white"/>';
+ switch(n.kind){
+ case 'Início / Fim':shape=`<rect x="${-r}" y="${-b}" width="${2*r}" height="${h}" rx="${b}" stroke="#283745" fill="white"/>`;break;
+ case 'Conector':shape=`<ellipse rx="${r}" ry="${b}" stroke="#283745" fill="white"/>`;break;
+ case 'Decisão':shape=curve(`M0 ${-b}L${r} 0 0 ${b} ${-r} 0Z`);break;
+ case 'Subprocesso':shape+=path(`M${12-r} ${-b}v${h}M${r-12} ${-b}v${h}`);break;
+ case 'Documento':shape=curve(`M${-r} ${-b}H${r}V${b-6}C${r/2} ${b-24} ${-r/2} ${b+12} ${-r} ${b-6}Z`);break;
+ case 'Entrada / Saída':shape=curve(`M${12-r} ${-b}H${r}L${r-12} ${b}H${-r}Z`);break;
+ case 'Banco de dados':shape=curve(`M${-r} ${8-b}a${r} 8 0 0 1 ${2*r} 0V${b-8}a${r} 8 0 0 1 ${-2*r} 0Z`)+path(`M${-r} ${8-b}a${r} 8 0 0 0 ${2*r} 0`);break;
+ case 'Arquivo lateral':shape=curve(`M${14-r} ${-b}H${r-14}a14 ${b} 0 0 1 0 ${h}H${14-r}a14 ${b} 0 0 1 0 ${-h}Z`)+path(`M${r-14} ${-b}a14 ${b} 0 0 0 0 ${h}`);break;
+ case 'Nota':shape=path(`M${16-r} ${-b}h-16v${h}h16`);break;
+ }
+ return `<g data-node="${i}" data-sheet="${j}" transform="translate(${n.x} ${n.y})">
+ <rect x="${-r-3}" y="${-b-3}" width="${2*r+6}" height="${h+6}" fill="none" pointer-events="all" class="${j===sheet&&i===pick?'chosen':''}"/>
+ ${shape}${text(lines,n.kind==='Arquivo lateral'?-9:0,5-(lines.length-1)*8.5+(n.kind==='Banco de dados'?4:n.kind==='Documento'?-4:0),13)}
+ ${n.person||n.remarks?text(['('+letters(i).toLowerCase()+')'],r-10,-b-5,11,true):''}</g>`;
+}
+// Compara rotas ortogonais, penalizando curvas e passagens pelo interior dos blocos.
+function route(e,boxes,reverse){
+ const a=boxes[e.a],b=boxes[e.b];
+ let best=Infinity,points;
+ function test(p){
+   p=p.filter(([x,y],i)=>!i||x!==p[i-1][0]||y!==p[i-1][1]);
+   if(p.length<2)return;
+   let cost=p.length*14;
+   if(reverse){
+     if(Math.abs(a.y-b.y)>Math.abs(a.x-b.x)){
+       if(!p.some(([x])=>x<Math.min(a.l,b.l)))cost+=1000;
+     }else if(!p.some(([,y])=>y<Math.min(a.t,b.t)))cost+=1000;
+   }
+   if(e.tag==='Sim'&&p[1][0]<p[0][0])cost+=50;
+   if(e.tag==='Não'&&p[1][1]>p[0][1])cost-=12;
+   for(let i=1;i<p.length;i++){
+     const [x,y]=p[i-1],[u,v]=p[i];
+     cost+=Math.abs(x-u)+Math.abs(y-v);
+     for(const z of boxes){
+       if(Math.max(x,u)>z.l&&Math.min(x,u)<z.r&&Math.max(y,v)>z.t&&Math.min(y,v)<z.b)cost+=5000;
+     }
+   }
+   if(cost<best){best=cost;points=p}
+ }
+ for(const x of [a.l,a.r])for(const u of [b.l,b.r]){
+   for(const m of [(x+u)/2,Math.min(a.l,b.l)-14,Math.max(a.r,b.r)+14])
+     test([[x,a.y],[m,a.y],[m,b.y],[u,b.y]]);
+ }
+ for(const y of [a.t,a.b])for(const v of [b.t,b.b]){
+   for(const m of [(y+v)/2,Math.min(a.t,b.t)-10,Math.max(a.b,b.b)+10])
+     test([[a.x,y],[a.x,m],[b.x,m],[b.x,v]]);
+ }
+ for(const x of [a.l,a.r])for(const y of [b.t,b.b])test([[x,a.y],[b.x,a.y],[b.x,y]]);
+ for(const y of [a.t,a.b])for(const x of [b.l,b.r])test([[a.x,y],[a.x,b.y],[x,b.y]]);
+ if(!points)return '';
+ const [[x,y],[u,v]]=points;
+ const half=Math.max(12,ctx.measureText(e.tag).width/2+4);
+ const tx=Math.min(636-half,Math.max(156+half,x===u?x+(x>530?-1:1)*(half+5):x+Math.sign(u-x)*(half+2)));
+ const ty=y===v?y-9:y+Math.sign(v-y)*16+4;
+ const [txEnd,tyEnd]=points.at(-1),[px,py]=points.at(-2);
+ const angle=Math.atan2(tyEnd-py,txEnd-px)*180/Math.PI;
+ const arrow=`<path transform="translate(${txEnd} ${tyEnd}) rotate(${angle})" d="M0 0L-9 -4V4Z" fill="#283745"/>`;
+ return path('M'+points.map(p=>p.join(' ')).join('L'))+arrow+(e.tag?'<rect x="'+(tx-half)+'" y="'+(ty-12)+'" width="'+(2*half)+'" height="15" fill="white"/>'+text([e.tag],tx,ty,12,true):'');
+}
+function renderPage(p,j){
+ p.nodes.forEach(bound);
+ const boxes=p.nodes.map(n=>{const {r,h}=geometry(n);return {x:n.x,y:n.y,l:n.x-r,r:n.x+r,t:n.y-h/2,b:n.y+h/2}});
+ const side=(key,x,w)=>{
+   let cursor=125;
+   const entries=p.nodes.map((n,i)=>({i,y:n.y,lines:wrap(n[key],w,13)})).filter(o=>o.lines.length).sort((a,b)=>a.y-b.y);
+   for(const o of entries){
+     o.start=Math.max(cursor,o.y-12);cursor=o.start+o.lines.length*17+28;
+   }
+   let limit=1280;
+   for(const o of entries.reverse()){
+     o.start=Math.min(o.start,limit-o.lines.length*17-28);limit=o.start;
+   }
+   const scale=limit<125?1155/(1280-limit):1;
+   return '<g transform="translate(0 '+(1280*(1-scale))+') scale(1 '+scale+')">'+entries.map(o=>text(['('+letters(o.i).toLowerCase()+')'],x,o.start+12,12,true,'start')+text(o.lines,x,o.start+30,13,false,'start')).join('')+'</g>';
+ };
+ return side('person',12,128)+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b))).join('')+p.nodes.map((n,i)=>symbol(n,i,j)).join('');
+}
+function syncFree(){
+ linking=false;el('link').textContent='Conectar';
+ const p=pageNow(),n=current();
+ el('sheet').replaceChildren(...doc.free.map((_,j)=>new Option('Folha '+(j+1),j)));
+ el('sheet').value=sheet;
+ el('dropSheet').disabled=doc.free.length===1;
+ el('pick').replaceChildren(...p.nodes.map((v,i)=>new Option(letters(i)+'. '+(v.label||v.kind),i)));
+ el('pick').value=pick;
+ el('settings').hidden=!n;
+ if(n){
+   for(const [id,k] of Object.entries(props))el(id).value=n[k];
+   el('links').replaceChildren();
+   p.edges.forEach((e,i)=>{
+     if(e.a!==pick)return;
+     const b=document.createElement('button');
+     b.textContent=(e.tag||'Seta')+' → '+letters(e.b)+'   ×';
+     b.title='Remover ligação';
+     b.onclick=()=>{snapshot();p.edges.splice(i,1);commitFree()};
+     el('links').append(b);
+   });
+ }
+}
+function commitFree(scroll=false){
+ syncFree();draw();persist();
+ if(scroll)(el('preview').querySelector('.chosen')||el('preview').children[sheet]).scrollIntoView({block:'nearest'});
+}
+function insert(kind){
+ const p=pageNow(),base=current();
+ const n=freeNode(kind,'',396,160,kind==='Conector'?84:kind==='Início / Fim'?126:164);
+ const candidates=base?[[base.x+202,base.y],[base.x-202,base.y],[base.x,base.y+100]]:[];
+ for(let y=162;y<1260;y+=48)for(const x of [280,516,396])candidates.push([x,y]);
+ const {r,h}=geometry(n);
+ for(const [x,y] of candidates){
+   n.x=x;n.y=y;bound(n);
+   if(p.nodes.some(m=>Math.abs(n.x-m.x)<r+geometry(m).r+18&&Math.abs(n.y-m.y)<(geometry(m).h+h)/2+22))continue;
+   snapshot();pick=p.nodes.push(n)-1;commitFree(true);el('caption').focus();return;
+ }
+ alert('Sem espaço livre. Adicione outra folha.');
+}
+const props={caption:'label',kind:'kind',width:'w',person:'person',remarks:'remarks'};
+for(const [id,k] of Object.entries(props)){
+ el(id).onfocus=()=>snapshot();
+ el(id).oninput=e=>{
+   const n=current();n[k]=id==='width'?+e.target.value:e.target.value;
+   el('pick').options[pick].text=letters(pick)+'. '+(n.label||n.kind);draw();persist();
+ };
+}
+for(const kind of kinds){
+ const b=document.createElement('button');b.textContent='+ '+kind;b.onclick=()=>insert(kind);
+ el('palette').append(b);el('kind').add(new Option(kind,kind));
+}
+el('free').onclick=()=>{convert();canvas.querySelector('.chosen')?.scrollIntoView({block:'nearest'})};
+el('sheet').onchange=e=>{sheet=+e.target.value;pick=0;commitFree(true)};
+el('pick').onchange=e=>{pick=+e.target.value;commitFree(true)};
+el('newSheet').onclick=()=>{snapshot();sheet=doc.free.push(emptyPage())-1;pick=0;commitFree(true)};
+el('dropSheet').onclick=()=>{
+ if(!confirm('Excluir esta folha e seus blocos?'))return;
+ snapshot();doc.free.splice(sheet,1);sheet=Math.max(0,sheet-1);pick=0;commitFree(true);
+};
+el('erase').onclick=()=>{
+ snapshot();const p=pageNow();p.nodes.splice(pick,1);
+ p.edges=p.edges.filter(e=>e.a!==pick&&e.b!==pick).map(e=>({...e,a:e.a-(e.a>pick),b:e.b-(e.b>pick)}));
+ pick=Math.max(0,pick-1);commitFree();
+};
+for(const [id,x] of [['west',170],['center',396],['east',622]])el(id).onclick=()=>{snapshot();current().x=x;commitFree()};
+el('link').onclick=()=>{linking=!linking;el('link').textContent=linking?'Cancelar ligação':'Conectar'};
+const canvas=el('preview');
+canvas.ondblclick=e=>{
+ if(e.target.closest('[data-node]')){el('caption').focus();el('caption').select()}
+};
+canvas.onpointerdown=e=>{
+ const target=e.target.closest('[data-node]');
+ if(!target||e.button!==0)return;
+ const i=+target.dataset.node,j=+target.dataset.sheet;
+ if(linking){
+   if(j!==sheet){alert('Para ligar folhas, use conectores com a mesma letra.');return}
+   if(i!==pick){
+     const tag=el('tag').value.trim(),p=pageNow();
+     if(!p.edges.some(v=>v.a===pick&&v.b===i&&v.tag===tag)){snapshot();p.edges.push({a:pick,b:i,tag})}
+     el('tag').value='';
+   }
+   commitFree();return;
+ }
+ e.preventDefault();
+ sheet=j;pick=i;
+ const n=current(),box=target.ownerSVGElement.getBoundingClientRect();
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:n.x,top:n.y,scale:900/box.width,moved:false};
+ canvas.setPointerCapture(e.pointerId);
+ syncFree();draw();
+};
+canvas.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.moved){if(Math.hypot(dx,dy)<3)return;snapshot();drag.moved=true}
+ const n=current();
+ n.x=Math.round(drag.left+dx*drag.scale);n.y=Math.round(drag.top+dy*drag.scale);
+ for(const m of pageNow().nodes)if(m!==n){
+   if(Math.abs(m.x-n.x)<5)n.x=m.x;
+   if(Math.abs(m.y-n.y)<5)n.y=m.y;
+ }
+ draw();
+};
+canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+ if(drag?.id===e.pointerId){drag=null;persist()}
+};
+
 try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
 refresh();
 </script>
