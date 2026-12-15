@@ -53,8 +53,13 @@ article{margin:0;box-shadow:none;width:193mm;min-width:0;max-width:none;break-in
 article+article{break-before:page}
 g.active .hit,g[data-i]:hover .hit{fill:white}
 }
-#palette{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-#palette button{text-align:left;padding:7px;font-size:12px}
+.symbols{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.symbols button{display:flex;align-items:center;gap:6px;text-align:left;padding:6px;font-size:12px;line-height:1.2;min-height:42px}
+.symbols svg{width:35px;flex:none}
+.symbols svg path,.symbols svg rect,.symbols svg ellipse{stroke-width:3}
+.symbols button[aria-pressed=true]{background:#e9f3ff;border-color:#1472cc}
+details{margin:6px 0 12px}
+summary{cursor:pointer;font-weight:600;color:#175795;padding-bottom:8px}
 #manual label,#links{margin-top:10px}
 #links button{margin:3px;color:#ad2926}
 #manual .row button{font-size:12px;padding:7px 4px}
@@ -80,7 +85,7 @@ g.active .hit,g[data-i]:hover .hit{fill:white}
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
 <p>Arraste os símbolos na folha. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
-<div id="palette"></div>
+<h2>Inserir símbolo</h2><div id="palette" class="symbols"></div>
 <hr>
 <select id="pick" aria-label="Bloco selecionado"></select>
 <div id="settings">
@@ -101,7 +106,8 @@ g.active .hit,g[data-i]:hover .hit{fill:white}
 <button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
 </div>
 <label>Responsável<input id="owner" maxlength="100"></label>
-<label>Tipo de etapa<select id="type"><option>Atividade</option><option>Subprocesso</option><option>Decisão</option></select></label>
+<label>Tipo de etapa<select id="type"></select></label>
+<details open><summary>Escolher símbolo da etapa</summary><div id="autoPalette" class="symbols"></div></details>
 <label>Atividade ou pergunta<textarea id="name" maxlength="110"></textarea></label>
 <div id="branches" hidden>
 <p>Use uma ação por linha. Deixe o caminho vazio para seguir direto à próxima etapa.</p>
@@ -139,7 +145,7 @@ function parse(raw){
  const d=JSON.parse(raw);
  const valid=(obj,k)=>typeof obj[k]==='string' && (el(k).maxLength<0 || obj[k].length<=el(k).maxLength);
  if(!meta.every(k=>valid(d,k)) || !Array.isArray(d.steps)|| !d.steps.length ||
- !d.steps.every(s=>fields.every(k=>k==='page'?typeof s.page==='boolean':k==='type'?['Atividade','Subprocesso','Decisão'].includes(s.type):valid(s,k))))throw Error();
+ !d.steps.every(s=>fields.every(k=>k==='page'?typeof s.page==='boolean':k==='type'?kinds.includes(s.type):valid(s,k))))throw Error();
  if(d.free!==undefined&&!validFree(d.free))throw Error();
  return d;
 }
@@ -152,6 +158,7 @@ function edit(i,scroll=true){
  const s=doc.steps[i];
  fields.forEach(k=>el(k)[k==='page'?'checked':'value']=s[k]);
  el('steps').value=i;
+ markSymbol(s.type);
  el('branches').hidden=s.type!=='Decisão';
  el('up').disabled=i===0;
  el('down').disabled=i===doc.steps.length-1;
@@ -164,7 +171,7 @@ function refresh(i=0){
  el('manual').hidden=el('mode').hidden=!doc.free;
  el('automatic').hidden=el('free').hidden=!!doc.free;
  if(doc.free){commitFree();return}
- el('steps').replaceChildren(...doc.steps.map((s,j)=>new Option((j+1)+'. '+(s.name||s.type),j)));
+ el('steps').replaceChildren(...doc.steps.map((s,j)=>new Option((j+1)+'. '+(s.name||symbols[s.type]),j)));
  edit(i);persist();
 }
 function replace(next){
@@ -180,8 +187,9 @@ for(const k of [...meta,...fields])el(k).oninput=e=>{
  }
  const s=doc.steps[selected];
  (meta.includes(k)?doc:s)[k]=k==='page'?e.target.checked:e.target.value;
+ markSymbol(s.type);
  el('branches').hidden=s.type!=='Decisão';
- el('steps').options[selected].text=(selected+1)+'. '+(s.name||s.type);
+ el('steps').options[selected].text=(selected+1)+'. '+(s.name||symbols[s.type]);
  persist();draw();
 };
 el('add').onclick=()=>{doc.steps.splice(selected+1,0,step());refresh(selected+1);el('name').focus()};
@@ -256,8 +264,9 @@ function layout(s,i){
    svg+=left.svg+right.svg+path(`M290 ${left.y}V${bottom}M520 ${right.y}V${bottom}H294`,true)
      +`<circle cx="290" cy="${bottom}" r="3" fill="#283745"/>`;
  }else{
-   const b=block(s.name||s.type,290,s.type==='Subprocesso');
-   svg=b.svg;bottom=b.h;
+   const n=freeNode(s.type,s.name,290,0,202);
+   bottom=geometry(n).h;
+   svg=`<g transform="translate(290 ${bottom/2})">${glyph(n)}</g>`;
  }
  const height=Math.max(bottom,owner.length*18,notes.length*18,46)+48;
  const ref=notes.length?'('+letters(i).toLowerCase()+')':'';
@@ -311,7 +320,14 @@ el('preview').onclick=e=>{
  if(row){edit(+row.dataset.i,false);el('name').focus({preventScroll:true});el('name').scrollIntoView({block:'nearest'})}
 };
 // O desenho livre mantém uma cópia das etapas originais para preservar os arquivos antigos.
-const kinds=['Atividade','Decisão','Subprocesso','Início / Fim','Documento','Entrada / Saída','Banco de dados','Arquivo lateral','Conector','Nota'];
+// Os identificadores já usados nos arquivos JSON permanecem estáveis.
+const symbols={
+ 'Início / Fim':'Começo / Fim','Atividade':'Processo','Decisão':'Decisão','Entrada / Saída':'Input/Output',
+ 'Documento':'Documento','Display':'Display','Arquivo lateral':'Dados diretos','Dados armazenados':'Dados armazenados',
+ 'Conector':'Conector','Banco de dados':'Base de dados','Input Manual':'Input Manual','Mesclar':'Mesclar',
+ 'Subprocesso':'Subprocesso','Nota':'Nota'
+};
+const kinds=Object.keys(symbols);
 const freeNode=(kind,label,x,y,w=166,person='',remarks='')=>({kind,label,x,y,w,person,remarks});
 const emptyPage=()=>({nodes:[],edges:[]});
 let sheet=0,pick=0,linking=false,drag=null;
@@ -379,18 +395,26 @@ function convert(){
 function geometry(n){
  const w=n.w,k=n.kind;
  const diamond=k==='Decisão',circle=k==='Conector';
- const lines=wrap(n.label||k,w*(diamond?.62:circle?.71:.94)-(k==='Arquivo lateral'?36:k==='Subprocesso'?30:12),13);
- const h=Math.max(44,diamond?Math.max(86,lines.length*42+12):lines.length*17+(['Banco de dados','Documento'].includes(k)?34:18));
- const r=circle?Math.max(21,Math.min(w/2,lines.length*12+12)):w/2;
- return {lines,r,h:circle?Math.max(h,2*r):h};
+ const merge=k==='Mesclar';
+ const inset={'Arquivo lateral':44,'Dados armazenados':34,'Display':40,'Subprocesso':34,'Entrada / Saída':30,'Início / Fim':28}[k]||16;
+ const width=diamond?w*.57:merge?w*.52:circle?w*.68:w-inset;
+ const lines=wrap(n.label||(circle?'A':symbols[k]),width,13);
+ const th=lines.length*17;
+ if(circle){
+   const r=Math.max(22,Math.min(w/2,Math.ceil(Math.hypot(Math.max(...lines.map(l=>ctx.measureText(l).width)),th)/2)+6));
+   return {lines,r,h:Math.max(r*2,th+16)};
+ }
+ const extra=['Banco de dados','Documento','Input Manual'].includes(k)?34:18;
+ const h=diamond?Math.max(86,lines.length*42+12):merge?Math.max(74,(th+10)*2.5):Math.max(44,th+extra);
+ return {lines,r:w/2,h};
 }
 function bound(n){
  const {r,h}=geometry(n);
  n.x=Math.min(622-r,Math.max(170+r,n.x));
  n.y=Math.min(1274-h/2,Math.max(123+h/2,n.y));
 }
-function symbol(n,i,j){
- const {lines,r,h}=geometry(n),b=h/2;
+function glyph(n,icon=false){
+ const {lines,r,h}=icon?{lines:[],r:['Conector','Decisão'].includes(n.kind)?28:48,h:56}:geometry(n),b=h/2;
  let shape=rect(-r,-b,2*r,h);
  const curve=d=>'<path d="'+d+'" stroke="#283745" fill="white"/>';
  switch(n.kind){
@@ -402,11 +426,21 @@ function symbol(n,i,j){
  case 'Entrada / Saída':shape=curve(`M${12-r} ${-b}H${r}L${r-12} ${b}H${-r}Z`);break;
  case 'Banco de dados':shape=curve(`M${-r} ${8-b}a${r} 8 0 0 1 ${2*r} 0V${b-8}a${r} 8 0 0 1 ${-2*r} 0Z`)+path(`M${-r} ${8-b}a${r} 8 0 0 0 ${2*r} 0`);break;
  case 'Arquivo lateral':shape=curve(`M${14-r} ${-b}H${r-14}a14 ${b} 0 0 1 0 ${h}H${14-r}a14 ${b} 0 0 1 0 ${-h}Z`)+path(`M${r-14} ${-b}a14 ${b} 0 0 0 0 ${h}`);break;
+ case 'Display':shape=curve(`M${-r} 0L${18-r} ${-b}H${r-15}a15 ${b} 0 0 1 0 ${h}H${18-r}Z`);break;
+ case 'Dados armazenados':shape=curve(`M${14-r} ${-b}H${r}a14 ${b} 0 0 0 0 ${h}H${14-r}a14 ${b} 0 0 1 0 ${-h}Z`);break;
+ case 'Input Manual':shape=curve(`M${-r} ${14-b}L${r} ${-b}V${b}H${-r}Z`);break;
+ case 'Mesclar':shape=curve(`M${-r} ${-b}H${r}L0 ${b}Z`);break;
  case 'Nota':shape=path(`M${16-r} ${-b}h-16v${h}h16`);break;
  }
+ const dx={'Arquivo lateral':-8,'Dados armazenados':-7}[n.kind]||0;
+ const dy={'Banco de dados':5,'Documento':-5,'Input Manual':6,'Mesclar':-h*.27}[n.kind]||0;
+ return shape+text(lines,dx,5-(lines.length-1)*8.5+dy,13);
+}
+function symbol(n,i,j){
+ const {r,h}=geometry(n),b=h/2;
  return `<g data-node="${i}" data-sheet="${j}" transform="translate(${n.x} ${n.y})">
  <rect x="${-r-3}" y="${-b-3}" width="${2*r+6}" height="${h+6}" fill="none" pointer-events="all" class="${j===sheet&&i===pick?'chosen':''}"/>
- ${shape}${text(lines,n.kind==='Arquivo lateral'?-9:0,5-(lines.length-1)*8.5+(n.kind==='Banco de dados'?4:n.kind==='Documento'?-4:0),13)}
+ ${glyph(n)}
  ${n.person||n.remarks?text(['('+letters(i).toLowerCase()+')'],r-10,-b-5,11,true):''}</g>`;
 }
 // Compara rotas ortogonais, penalizando curvas e passagens pelo interior dos blocos.
@@ -455,7 +489,8 @@ function route(e,boxes,reverse){
 }
 function renderPage(p,j){
  p.nodes.forEach(bound);
- const boxes=p.nodes.map(n=>{const {r,h}=geometry(n);return {x:n.x,y:n.y,l:n.x-r,r:n.x+r,t:n.y-h/2,b:n.y+h/2}});
+ const boxes=p.nodes.map(n=>{const {r,h}=geometry(n);const side=n.kind==='Mesclar'?r/2:n.kind==='Entrada / Saída'?r-6:r;
+ return {x:n.x,y:n.y,l:n.x-side,r:n.x+side-(n.kind==='Dados armazenados'?14:0),t:n.y-h/2+(n.kind==='Input Manual'?7:0),b:n.y+h/2-(n.kind==='Documento'?6:0)}});
  const side=(key,x,w)=>{
    let cursor=125;
    const entries=p.nodes.map((n,i)=>({i,y:n.y,lines:wrap(n[key],w,13)})).filter(o=>o.lines.length).sort((a,b)=>a.y-b.y);
@@ -477,7 +512,7 @@ function syncFree(){
  el('sheet').replaceChildren(...doc.free.map((_,j)=>new Option('Folha '+(j+1),j)));
  el('sheet').value=sheet;
  el('dropSheet').disabled=doc.free.length===1;
- el('pick').replaceChildren(...p.nodes.map((v,i)=>new Option(letters(i)+'. '+(v.label||v.kind),i)));
+ el('pick').replaceChildren(...p.nodes.map((v,i)=>new Option(letters(i)+'. '+(v.label||symbols[v.kind]),i)));
  el('pick').value=pick;
  el('settings').hidden=!n;
  if(n){
@@ -515,12 +550,25 @@ for(const [id,k] of Object.entries(props)){
  el(id).onfocus=()=>snapshot();
  el(id).oninput=e=>{
    const n=current();n[k]=id==='width'?+e.target.value:e.target.value;
-   el('pick').options[pick].text=letters(pick)+'. '+(n.label||n.kind);draw();persist();
+   el('pick').options[pick].text=letters(pick)+'. '+(n.label||symbols[n.kind]);draw();persist();
  };
 }
+const symbolButtons=[];
+function markSymbol(kind){
+ for(const [key,button] of symbolButtons)button.setAttribute('aria-pressed',String(key===kind));
+}
 for(const kind of kinds){
- const b=document.createElement('button');b.textContent='+ '+kind;b.onclick=()=>insert(kind);
- el('palette').append(b);el('kind').add(new Option(kind,kind));
+ for(const automatic of [true,false]){
+   const button=document.createElement('button');
+   button.innerHTML=`<svg viewBox="-54 -34 108 68" aria-hidden="true">${glyph({kind},true)}</svg>${symbols[kind]}`;
+   button.title=(automatic?'Usar na etapa: ':'Inserir: ')+symbols[kind];
+   if(automatic){
+     symbolButtons.push([kind,button]);
+     button.onclick=()=>{el('type').value=kind;el('type').dispatchEvent(new Event('input'))};
+   }else button.onclick=()=>insert(kind);
+   el(automatic?'autoPalette':'palette').append(button);
+   el(automatic?'type':'kind').add(new Option(symbols[kind],kind));
+ }
 }
 el('free').onclick=()=>{convert();canvas.querySelector('.chosen')?.scrollIntoView({block:'nearest'})};
 el('sheet').onchange=e=>{sheet=+e.target.value;pick=0;commitFree(true)};
