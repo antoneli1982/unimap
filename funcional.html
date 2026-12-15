@@ -79,6 +79,15 @@ summary{cursor:pointer;font-weight:600;color:#175795;padding-bottom:8px}
 .decisionBox .positive{color:#08734e}
 .decisionBox .negative{color:#b2342d}
 .decisionBox .row{gap:4px}
+#freeDecision .outlet{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px}
+#freeDecision .outlet select{padding:6px 3px;font-size:12px}
+#freeDecision .outlet label{min-width:0}
+#freeDecision .pickEnd{min-height:28px;justify-content:center;width:100%;margin-bottom:9px}
+#preview.picking [data-node]{cursor:crosshair}
+#preview.picking [data-node] .tools{display:none}
+article{position:relative}
+.inlineLabel{position:absolute;z-index:3;transform:translate(-50%,-50%);text-align:center;resize:none;min-height:32px;margin:0;padding:5px 3px;border:2px solid #1472cc;outline:none;box-shadow:0 1px 6px #193b6126;font:14px/18px Arial}
+@media print{.inlineLabel{display:none}}
 .decisionBox .row button{flex:none}
 nav #helpSwitch[aria-pressed=true]{background:#e8f2ff;color:#16569d;border-color:#8bb3e4}
 #hint{flex:1 1 290px;min-width:0;font-size:13px;color:#234b70;line-height:1.35;min-height:38px;align-content:center}
@@ -157,7 +166,7 @@ dialog::backdrop{background:#14213666}
 </dialog>
 <dialog id="textDialog"><h2>Texto livre</h2>
 <label>Texto na folha<textarea id="looseValue" maxlength="300" rows="4"></textarea></label>
-<p>Arraste para mover. Clique no texto para editar ou excluir.</p>
+<p>Dê dois cliques no símbolo para escrever. Arraste para mover. Clique no texto para editar ou excluir.</p>
 <div class="row"><button id="deleteText">Excluir</button><button onclick="this.closest('dialog').close()">Cancelar</button><button id="saveText" class="primary">Salvar</button></div></dialog>
 <dialog id="edgeDialog"><label>Em qual ligação inserir o processo?<select id="edgeChoice"></select></label>
 <div class="row"><button onclick="this.closest('dialog').close()">Cancelar</button><button id="chooseEdge" class="primary">Inserir</button></div></dialog>
@@ -183,13 +192,19 @@ dialog::backdrop{background:#14213666}
 <hr>
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
-<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Use + para inserir ou conectar. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
+<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Use + para inserir ou conectar. Dê dois cliques no símbolo para escrever. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
 <div class="row"><h2 id="paletteTitle">Inserir símbolo</h2><button id="standalone">+ Avulso</button></div><div id="palette" class="symbols">
 <div id="freeDecision" class="decisionBox" hidden>
 <label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
-<label class="positive">Sim<select id="yesTarget"></select></label>
+<div class="outlet"><label class="positive">Sim · lado<select id="yesPort">
+<option value="">Automático</option><option value="left">← Esquerda</option><option value="right">→ Direita</option><option value="up">↑ Cima</option><option value="down">↓ Baixo</option></select></label>
+<label>Destino de Sim<select id="yesTarget"></select></label></div>
+<button class="pickEnd" id="yesPick">Escolher destino de Sim no fluxo</button>
 <div class="row"><input id="yesAction" hidden maxlength="155" placeholder="Ação para Sim" aria-label="Ação para Sim"><button id="yesActionAdd">Criar</button></div>
-<label class="negative">Não<select id="noTarget"></select></label>
+<div class="outlet"><label class="negative">Não · lado<select id="noPort">
+<option value="">Automático</option><option value="left">← Esquerda</option><option value="right">→ Direita</option><option value="up">↑ Cima</option><option value="down">↓ Baixo</option></select></label>
+<label>Destino de Não<select id="noTarget"></select></label></div>
+<button class="pickEnd" id="noPick">Escolher destino de Não no fluxo</button>
 <div class="row"><input id="noAction" hidden maxlength="155" placeholder="Ação para Não" aria-label="Ação para Não"><button id="noActionAdd">Criar</button></div>
 </div></div>
 <hr>
@@ -206,7 +221,7 @@ dialog::backdrop{background:#14213666}
 <button id="erase">Excluir bloco</button>
 </div>
 </div>
-<div id="automatic"><h2>Etapas do fluxo</h2><p>Use + acima ou abaixo para inserir uma etapa. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
+<div id="automatic"><h2>Etapas do fluxo</h2><p>Dê dois cliques no símbolo para escrever. Use + acima ou abaixo para inserir uma etapa. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
 <select id="steps" aria-label="Selecionar etapa"></select>
 <div class="row" style="margin:10px 0">
 <button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
@@ -218,7 +233,7 @@ dialog::backdrop{background:#14213666}
 <label>Pergunta da decisão<textarea id="autoQuestion" maxlength="110" placeholder="Há suspeita de danos?"></textarea></label>
 <label class="positive">Sim →<textarea id="yes" maxlength="155" placeholder="Ação se a resposta for sim"></textarea></label>
 <label class="negative">Não ↓<textarea id="no" maxlength="155" placeholder="Ação se a resposta for não"></textarea></label>
-<p>Uma ação por linha. Em branco, o fluxo segue para a próxima etapa.</p>
+<button id="editPorts">Escolher lados e destinos no desenho livre</button><p>Uma ação por linha. Em branco, o fluxo segue para a próxima etapa.</p>
 </div></div></details>
 <label>Atividade ou pergunta<textarea id="name" maxlength="110"></textarea></label>
 <label>Observações<textarea id="notes" rows="4" maxlength="520"></textarea></label>
@@ -498,9 +513,10 @@ function draw(){
  }).join('');
 }
 el('preview').onclick=e=>{
+ if(canvas.querySelector('.inlineLabel'))return;
  const button=e.target.closest('[data-op]');
  if(button){useControl(button);return}
- if(e.target.closest('[data-loose]')||placing||el('textDialog').open)return;
+ if(e.target.closest('.inlineLabel,[data-loose]')||placing||el('textDialog').open)return;
  const row=e.target.closest('[data-i]');
  if(row){
    edit(+row.dataset.i,false);
@@ -650,7 +666,10 @@ function route(e,boxes,reverse){
    if(p.length<2)return;
    let cost=p.length*14;
    const start=p[0][0]===a.x?(p[0][1]===a.t?'up':'down'):(p[0][0]===a.l?'left':'right');
-   if(e.port&&start!==e.port)cost+=3000;
+   if(e.port){
+     const [x,y]=p[0],[u,v]=p[1];
+     if(start!==e.port||!({left:u<x,right:u>x,up:v<y,down:v>y})[start])return;
+   }
    if(reverse){
      if(Math.abs(a.y-b.y)>Math.abs(a.x-b.x)){
        if(!p.some(([x])=>x<Math.min(a.l,b.l)))cost+=1000;
@@ -687,11 +706,11 @@ function route(e,boxes,reverse){
      test([[a.x,y],[a.x,out],[into,out],[into,b.y],[x,b.y]]);
    }
  }
- if(!points)return '';
+ if(!points)return e.port?route({...e,port:undefined},boxes,reverse):'';
  const [[x,y],[u,v]]=points;
  const half=Math.max(12,ctx.measureText(e.tag).width/2+4);
- const tx=Math.min(636-half,Math.max(156+half,x===u?x+(x>530?-1:1)*(half+5):x+Math.sign(u-x)*(half+2)));
- const ty=y===v?y-9:y+Math.sign(v-y)*16+4;
+ const tx=Math.min(636-half,Math.max(156+half,x===u?x+(x>530?-1:1)*(half+15):x+Math.sign(u-x)*(half+5)));
+ const ty=y===v?y+23:y+Math.sign(v-y)*16+4;
  const [txEnd,tyEnd]=points.at(-1),[px,py]=points.at(-2);
  const angle=Math.atan2(tyEnd-py,txEnd-px)*180/Math.PI;
  const arrow=`<path transform="translate(${txEnd} ${tyEnd}) rotate(${angle})" d="M0 0L-9 -4V4Z" fill="#283745"/>`;
@@ -716,7 +735,14 @@ function renderPage(p,j){
  };
  return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b))).join('')+p.nodes.map((n,i)=>symbol(n,i,j)).join('');
 }
+let pickingTag='';
+function cancelPick(){
+ pickingTag='';
+ el('preview').classList.toggle('picking',false);
+ for(const [tag,id] of outcomes)el(id.replace('Target','Pick')).textContent='Escolher destino de '+tag+' no fluxo';
+}
 function syncFree(){
+ cancelPick();
  showSE();
  linking=false;el('link').textContent='Conectar';
  const p=pageNow(),n=current();
@@ -782,6 +808,8 @@ function showDecision(){
    target.replaceChildren(new Option('Selecionar destino…',''),new Option('+ Criar processo','new'));
    p.nodes.forEach((m,i)=>{if(i!==pick)target.add(new Option(letters(i)+' · '+(m.label||symbols[m.kind]),i))});
    target.value=edge?String(edge.b):'';
+   const port=id.replace('Target','Port');
+   el(port).value=edge?.port||(!edge&&n[port])||'';
    el(action).hidden=true;
    el(action).value='';
  }
@@ -789,20 +817,50 @@ function showDecision(){
 function setOutcome(tag,destination,label=''){
  const p=pageNow(),base=current();
  if(base?.kind!=='Decisão')return;
+ const key=tag==='Sim'?'yesPort':'noPort',port=el(key).value;
  if(destination==='new'){
    const n=freeNode('Atividade',label,0,0,164);
    const east=[base.x+205,base.y],west=[base.x-205,base.y],below=[base.x,base.y+(geometry(base).h+geometry(n).h)/2+45];
-   if(!place(n,tag==='Sim'?[east,west,below]:[below,east,west]))return;
+   const preferred={left:west,right:east,down:below,up:[base.x,2*base.y-below[1]]};
+   const candidates=tag==='Sim'?[east,west,below]:[below,east,west];
+   if(port)candidates.unshift(preferred[port]);
+   if(!place(n,candidates))return;
    snapshot();destination=p.nodes.push(n)-1;
  }else snapshot();
  const old=p.edges.find(e=>matchesTag(e,tag));
- if(destination===''){if(old)p.edges.splice(p.edges.indexOf(old),1)}
- else if(old){old.b=+destination;delete old.port}
- else p.edges.push({a:pick,b:+destination,tag});
+ if(destination===''){
+   if(old)p.edges.splice(p.edges.indexOf(old),1);
+   if(port)base[key]=port;else delete base[key];
+ }else{
+   const edge=old||{a:pick,tag};
+   edge.b=+destination;
+   if(port)edge.port=port;else delete edge.port;
+   if(!old)p.edges.push(edge);
+   delete base[key];
+ }
  commitFree();
 }
 for(const [tag,id,action] of outcomes){
+ const key=id.replace('Target','Port'),btn=el(id.replace('Target','Pick'));
+ el(key).onchange=()=>{
+   cancelPick();
+   const edge=pageNow().edges.find(e=>matchesTag(e,tag));
+   snapshot();
+   const obj=edge||current(),field=edge?'port':key;
+   if(el(key).value)obj[field]=el(key).value;else delete obj[field];
+   draw();persist();
+ };
+ btn.onclick=()=>{
+   const active=pickingTag===tag;
+   cancelPick();
+   if(active)return;
+   if(pageNow().nodes.length<2){alert('Adicione outro símbolo à folha para ligar a saída.');return}
+   linking=false;el('link').textContent='Conectar';textMode(false);
+   pickingTag=tag;el('preview').classList.toggle('picking',true);
+   btn.textContent=tag+' · Clique no destino ou cancele aqui';
+ };
  el(id).onchange=e=>{
+   cancelPick();
    if(e.target.value==='new'){
      el(action).hidden=false;el(action).focus();
    }else setOutcome(tag,e.target.value);
@@ -812,6 +870,7 @@ for(const [tag,id,action] of outcomes){
  };
  el(action+'Add').onclick=()=>setOutcome(tag,'new',el(action).value.trim());
 }
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pickingTag)cancelPick()});
 el('question').onfocus=()=>{if(el('question').value)snapshot()};
 el('question').oninput=e=>{
  el('caption').value=e.target.value;
@@ -862,6 +921,10 @@ for(const kind of kinds){
    el(automatic?'type':'kind').add(new Option(symbols[kind],kind));
  }
 }
+el('editPorts').onclick=()=>{
+ convert();canvas.querySelector('.chosen')?.scrollIntoView({block:'nearest'});
+ el('freeDecision').scrollIntoView({block:'nearest'});
+};
 el('free').onclick=()=>{convert();canvas.querySelector('.chosen')?.scrollIntoView({block:'nearest'})};
 el('sheet').onchange=e=>{sheet=+e.target.value;pick=0;commitFree(true)};
 el('pick').onchange=e=>{pick=+e.target.value;commitFree(true)};
@@ -877,14 +940,14 @@ el('erase').onclick=()=>{
  const incoming=p.edges.filter(e=>e.b===pick),outgoing=p.edges.filter(e=>e.a===pick);
  if(incoming.length===1&&outgoing.length===1&&!outgoing[0].tag&&incoming[0].a!==outgoing[0].b){
    const a=incoming[0].a,b=outgoing[0].b,tag=incoming[0].tag;
-   if(!p.edges.some(e=>e.a===a&&e.b===b&&e.tag===tag))p.edges.push({a,b,tag});
+   if(!p.edges.some(e=>e.a===a&&e.b===b&&e.tag===tag))p.edges.push({...incoming[0],b});
  }
  p.nodes.splice(pick,1);
  p.edges=p.edges.filter(e=>e.a!==pick&&e.b!==pick).map(e=>({...e,a:e.a-(e.a>pick),b:e.b-(e.b>pick)}));
  pick=Math.max(0,pick-1);commitFree();
 };
 for(const [id,x] of [['west',170],['center',396],['east',622]])el(id).onclick=()=>{snapshot();current().x=x;commitFree()};
-el('link').onclick=()=>{linking=!linking;el('link').textContent=linking?'Cancelar ligação':'Conectar'};
+el('link').onclick=()=>{cancelPick();linking=!linking;el('link').textContent=linking?'Cancelar ligação':'Conectar'};
 const tips={
  'Início / Fim':'Marca onde o fluxo começa ou termina.',
  'Atividade':'Representa uma tarefa executada no processo, como conferir uma embalagem.',
@@ -1066,7 +1129,7 @@ function connectExisting(source,b,tag){
  }
  const p=doc.free[j];
  if(!p.nodes[b]||a===b)return;
- const edge=p.edges.find(e=>e.a===a&&(decision?e.tag===tag:e.b===b));
+ const edge=p.edges.find(e=>e.a===a&&(decision?e.tag.trim().toLowerCase()===tag.toLowerCase():e.b===b));
  if(!automatic&&edge&&edge.b!==b&&!confirm('Trocar o destino da saída '+tag+'?'))return;
  if(!automatic)snapshot();
  sheet=j;pick=a;
@@ -1218,7 +1281,7 @@ function textMode(on){
  el('preview').classList.toggle('placing',on);
  el('placeHint').hidden=!on;
 }
-el('newText').onclick=()=>{linking=false;el('link').textContent='Conectar';textMode(!placing)};
+el('newText').onclick=()=>{cancelPick();linking=false;el('link').textContent='Conectar';textMode(!placing)};
 function editText(note){
  textMode(false);editingText=note;
  el('looseValue').value=note.value;
@@ -1260,13 +1323,62 @@ canvas.onkeydown=e=>{
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&placing)textMode(false)});
 
-canvas.ondblclick=e=>{
- if(e.target.closest('[data-node]')){el('caption').focus();el('caption').select()}
-};
+// A seleção redesenha o SVG. Identifique os dois toques pelo bloco, não pelo elemento descartado.
+let lastTap=null;
+function beginInline(box){
+ const free=box.hasAttribute('data-node'),row=box.closest('[data-i]');
+ const branch=box.querySelector(':scope > [data-branch]')?.dataset;
+ const item=free?doc.free[+box.dataset.sheet].nodes[+box.dataset.node]:doc.steps[+row.dataset.i];
+ const field=free?'label':branch?.branch||'name';
+ const lines=branch?item[field].split('\n').map(v=>v.trim()).filter(Boolean):null;
+ const value=lines?lines[+branch.line]:item[field];
+ const article=box.closest('article'),page=article.getBoundingClientRect();
+ const rect=box.firstElementChild.getBoundingClientRect();
+ const input=document.createElement('textarea');
+ input.className='inlineLabel';input.value=value;
+ input.maxLength=lines?155-item[field].length+value.length:free?155:110;
+ input.setAttribute('aria-label','Texto do símbolo');
+ input.title='Enter para salvar · Esc para cancelar';
+ Object.assign(input.style,{left:(rect.left-page.left+rect.width/2)+'px',top:(rect.top-page.top+rect.height/2)+'px',
+   width:Math.max(94,rect.width*(box.dataset.tip==='Decisão' ? .71 : .96))+'px'});
+ article.append(input);
+ const resize=()=>{input.style.height='auto';input.style.height=Math.min(170,input.scrollHeight+5)+'px'};
+ input.rows=1;input.oninput=resize;resize();
+ let cancel=false;
+ input.onkeydown=e=>{
+   e.stopPropagation();
+   if(e.isComposing)return;
+   if(e.key==='Escape'){e.preventDefault();cancel=true;input.blur()}
+   else if(e.key==='Enter'&&(!e.shiftKey||lines)){e.preventDefault();input.blur()}
+   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();input.blur();el('save').click()}
+ };
+ input.onblur=()=>{
+   const next=input.value;input.remove();
+   if(cancel||next===value)return;
+   snapshot();
+   if(lines){lines[+branch.line]=next.replace(/\n/g,' ');item[field]=lines.filter(v=>v.trim()).join('\n')}
+   else item[field]=next;
+   if(free){fitEditedBox(item);commitFree()}else refresh(+row.dataset.i);
+ };
+ input.focus({preventScroll:true});input.select();
+}
+function doubleTap(e){
+ const box=e.target.closest('[data-node],[data-box]');
+ if(!box||linking||pickingTag||e.button!==0||e.target.closest('[data-se-ref]')){lastTap=null;return false}
+ const branch=box.querySelector(':scope > [data-branch]')?.dataset;
+ const id=box.hasAttribute('data-node')?'free:'+box.dataset.sheet+':'+box.dataset.node:
+   'auto:'+box.closest('[data-i]').dataset.i+':'+(branch?branch.branch+branch.line:'');
+ const prev=lastTap;
+ lastTap={id,time:e.timeStamp,x:e.clientX,y:e.clientY};
+ if(!prev||prev.id!==id||e.timeStamp-prev.time>440||Math.hypot(prev.x-e.clientX,prev.y-e.clientY)>9)return false;
+ e.preventDefault();lastTap=null;clearTimeout(pressTimer);drag=null;beginInline(box);return true;
+}
 document.addEventListener('pointerup',()=>clearTimeout(pressTimer),true);
 document.addEventListener('pointercancel',()=>clearTimeout(pressTimer),true);
 canvas.oncontextmenu=e=>{if(e.target.closest('[data-op],[data-node],[data-move]'))e.preventDefault()};
 canvas.onpointerdown=e=>{
+ const editing=canvas.querySelector('.inlineLabel');
+ if(editing?.className==='inlineLabel'&&editing!==e.target){editing.blur();return}
  const svg=e.target.closest('svg[data-page]');
  if(svg&&e.button===0&&(placing||e.target.closest('[data-loose]'))){
    e.preventDefault();startText(e,svg);return;
@@ -1276,6 +1388,7 @@ canvas.onpointerdown=e=>{
    if(e.button===0&&ctrl.dataset.op==='add')holdSymbol(ctrl,false);
    return;
  }
+ if(doubleTap(e))return;
  const auto=e.target.closest('[data-move]');
  if(auto&&e.button===0){
    e.preventDefault();
@@ -1286,10 +1399,18 @@ canvas.onpointerdown=e=>{
  const target=e.target.closest('[data-node]');
  if(!target||e.button!==0)return;
  const i=+target.dataset.node,j=+target.dataset.sheet;
+ if(pickingTag){
+   e.preventDefault();
+   if(j!==sheet){alert('Escolha um símbolo na mesma folha. Entre folhas, use conectores com a mesma letra.');return}
+   if(i!==pick)setOutcome(pickingTag,String(i));
+   return;
+ }
  if(linking){
    if(j!==sheet){alert('Para ligar folhas, use conectores com a mesma letra.');return}
    if(i!==pick){
      const tag=el('tag').value.trim(),p=pageNow();
+     const outcome=current().kind==='Decisão'&&outcomes.find(([label])=>label.toLowerCase()===tag.toLowerCase());
+     if(outcome){el('tag').value='';setOutcome(outcome[0],String(i));return}
      if(!p.edges.some(v=>v.a===pick&&v.b===i&&v.tag===tag)){snapshot();p.edges.push({a:pick,b:i,tag})}
      el('tag').value='';
    }
@@ -1318,7 +1439,7 @@ canvas.onpointermove=e=>{
    if(drag.autoIndex!==undefined){
      selected=drag.autoIndex;convert();drag.left=current().x;drag.top=current().y;
    }else snapshot();
-   drag.moved=true;
+   lastTap=null;drag.moved=true;
  }
  const n=current();
  n.x=Math.round(drag.left+dx*drag.scale);n.y=Math.round(drag.top+dy*drag.scale);
