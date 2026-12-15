@@ -183,8 +183,8 @@ dialog::backdrop{background:#14213666}
 <hr>
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
-<p>Clique em + para inserir ou conectar. Segure um bloco para trocar o símbolo. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
-<h2>Inserir símbolo</h2><div id="palette" class="symbols">
+<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Use + para inserir ou conectar. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
+<div class="row"><h2 id="paletteTitle">Inserir símbolo</h2><button id="standalone">+ Avulso</button></div><div id="palette" class="symbols">
 <div id="freeDecision" class="decisionBox" hidden>
 <label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
 <label class="positive">Sim<select id="yesTarget"></select></label>
@@ -726,6 +726,10 @@ function syncFree(){
  el('pick').replaceChildren(...p.nodes.map((v,i)=>new Option(letters(i)+'. '+(v.label||symbols[v.kind]),i)));
  el('pick').value=pick;
  el('settings').hidden=!n;
+ el('paletteTitle').textContent=n?'Trocar símbolo':'Inserir símbolo';
+ el('standalone').hidden=!n;
+ for(const b of el('palette').querySelectorAll(':scope > button[data-tip]'))
+   b.setAttribute('aria-pressed',String(b.dataset.tip===n?.kind));
  showDecision();
  if(n){
    for(const [id,k] of Object.entries(props))el(id).value=n[k];
@@ -833,13 +837,10 @@ const props={caption:'label',kind:'kind',width:'w',person:'person',remarks:'rema
 for(const [id,k] of Object.entries(props)){
  el(id).onfocus=()=>snapshot();
  el(id).oninput=e=>{
+   if(id==='kind')return replaceSymbol(e.target.value,false);
    const n=current();n[k]=id==='width'?+e.target.value:e.target.value;
    if(id==='caption'){el('question').value=n.label;fitEditedBox(n)}
    if(isSE())el('seSelected').textContent='Caixa selecionada · '+(n.label||symbols[n.kind]);
-   if(id==='kind'){
-     showDecision();
-     if(n.kind==='Decisão')el('freeDecision').scrollIntoView({block:'nearest'});
-   }
    el('pick').options[pick].text=letters(pick)+'. '+(n.label||symbols[n.kind]);draw();persist();
  };
 }
@@ -855,7 +856,7 @@ for(const kind of kinds){
    if(automatic){
      symbolButtons.push([kind,button]);
      button.onclick=()=>{el('type').value=kind;el('type').dispatchEvent(new Event('input'))};
-   }else button.onclick=()=>insert(kind);
+   }else button.onclick=()=>current()?replaceSymbol(kind):insert(kind);
    el(automatic?'autoPalette':'palette').append(button);
    if(kind==='Entrada / Saída')el(automatic?'autoPalette':'palette').append(el(automatic?'branches':'freeDecision'));
    el(automatic?'type':'kind').add(new Option(symbols[kind],kind));
@@ -1076,14 +1077,33 @@ function connectExisting(source,b,tag){
 el('makeConnection').onclick=()=>{
  if(el('destNode').value!=='')connectExisting(menuSource,+el('destNode').value,menuSource.decision?el('exitTag').value:'');
 };
+el('standalone').onclick=()=>{
+ menuSource={standalone:true};
+ el('symbolTitle').textContent='Inserir símbolo avulso';
+ el('exitLabel').hidden=el('connectExisting').hidden=true;
+ el('pickerHelp').textContent='O novo bloco ficará sem ligação com os demais.';
+ el('symbolDialog').showModal();
+};
+function replaceSymbol(kind,save=true){
+ const n=current();
+ if(n.kind!==kind){
+   if(save)snapshot();
+   n.kind=kind;
+   delete n.equalHeight;
+   const outgoing=pageNow().edges.filter(e=>e.a===pick);
+   if(kind==='Decisão'&&outgoing.length===1&&!outgoing[0].tag.trim())outgoing[0].tag='Sim';
+ }
+ commitFree(true);
+ if(kind==='Decisão')el('freeDecision').scrollIntoView({block:'nearest'});
+}
 function applySymbol(kind){
+ if(menuSource.standalone){el('symbolDialog').close();return insert(kind)}
  const {button,change,i,j,decision}=menuSource;
  const tag=decision?el('exitTag').value:'';
  el('symbolDialog').close();
  if(!change)return useControl(button,kind,tag);
- if(doc.free){sheet=j;pick=i;snapshot()}
- else{selected=i;convert()}
- current().kind=kind;delete current().equalHeight;commitFree(true);focusNew(kind);
+ if(doc.free){sheet=j;pick=i;replaceSymbol(kind)}
+ else{selected=i;convert();replaceSymbol(kind,false)}
 }
 function focusNew(kind){
  if(kind==='Decisão'){
