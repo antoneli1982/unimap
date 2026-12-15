@@ -3293,6 +3293,7 @@ const KIND_LABEL = { start: 'Evento de início', inter: 'Evento intermediário',
 
 /* ---------- comandos ---------- */
 const CMD = {
+  functionalVertical: { label: 'Vertical', icon: 'diagram', run: () => window.open('funcional.html', '_blank', 'noopener') },
   new: { label: 'Novo modelo', icon: 'new', keyLabel: 'Ctrl+N', run: () => File.newModel() },
   open: { label: 'Abrir…', icon: 'open', keyLabel: 'Ctrl+O', run: () => File.open() },
   save: { label: 'Salvar', icon: 'save', keyLabel: 'Ctrl+S', run: () => File.save() },
@@ -3364,6 +3365,11 @@ const RIBBON = [
       { title: 'Aparência', items: [{ ctl: 'color', kind: 'fill', icon: 'fill', title: 'Preenchimento' }, { ctl: 'color', kind: 'border', icon: 'pen', title: 'Borda' }] },
       { title: 'Organizar', items: [{ col: [{ cmd: 'front' }, { cmd: 'back' }] }, { col: [{ row: [{ cmd: 'alignL', noLabel: true }, { cmd: 'alignC', noLabel: true }, { cmd: 'alignR', noLabel: true }] }, { row: [{ cmd: 'alignT', noLabel: true }, { cmd: 'alignM', noLabel: true }, { cmd: 'alignB', noLabel: true }] }] }, { col: [{ cmd: 'distH' }, { cmd: 'distV' }] }, { col: [{ cmd: 'sameW' }, { cmd: 'sameH' }] }] },
       { title: 'Editar', items: [{ col: [{ cmd: 'selectAll' }, { cmd: 'rename' }, { cmd: 'delete' }] }, { cmd: 'rerouteSel', big: true, label: 'Refazer rota' }] },
+    ],
+  },
+  {
+    id: 'functional', label: 'Fluxogramas Funcionais', groups: [
+      { title: 'Procedimento em A4', items: [{ cmd: 'functionalVertical', big: true }] },
     ],
   },
   {
