@@ -355,31 +355,49 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
   #status{height:30px}
 }
 
-#categories{height:100dvh;overflow:auto;background:#f3f5f8}
-#categories header{display:flex;align-items:center;gap:20px;background:var(--title);padding:16px 5%;color:#edf0f4}
-.category-brand{border-left:4px solid #ef4845;padding-left:10px;letter-spacing:2px;font-weight:750;font-size:16px}
-#categories main{max-width:954px;margin:clamp(30px,9vh,110px) auto;padding:0 24px}
-#categories h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.03em;margin:0 0 28px}
-.category-options{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.category-options a{display:flex;flex-direction:column;gap:12px;border-radius:15px;background:white;padding:20px;border:1px solid var(--line);text-decoration:none;color:var(--ink);box-shadow:0 6px 22px #24344c08}
-.category-options a:is(:hover,:focus-visible){border-color:var(--red);box-shadow:0 8px 26px #24344c16}
-.category-options svg{width:100%;background:#f4f7fb;border-radius:9px}
-.category-options strong{font-size:22px;margin-top:6px}
-.category-options span{font-size:15px;color:var(--ink2);line-height:1.5;margin-bottom:10px}
-.category-options b{margin-top:auto;font-size:15px;color:var(--red-d)}
+#categories{height:100dvh;overflow:auto;color:#15253b;background:linear-gradient(#142136 0 272px,transparent 272px),#f1f4f8;font-family:Montserrat,"Segoe UI",system-ui,sans-serif}
+#categories header{padding:0 max(5%,calc((100% - 1016px)/2));height:70px;display:flex;align-items:center;gap:22px;color:#c1ccdc;border-bottom:1px solid #ffffff21;font-size:14px}
+.category-brand{color:white;display:flex;align-items:center;gap:11px;letter-spacing:2px;font-weight:750;font-size:19px}
+.category-brand svg{width:34px;height:34px}
+#categories header small{font-size:14px;border-left:1px solid #ffffff40;padding-left:22px}
+#categories main{width:min(90%,1016px);margin:0 auto;padding:40px 0 36px}
+#categories h1{font-size:clamp(26px,3vw,36px);line-height:1.2;letter-spacing:-.035em;font-weight:650;color:#fff;margin:0 0 30px}
+.category-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.category-options a{--accent:#2059b6;--tint:#edf4ff;display:flex;flex-direction:column;border-radius:17px;background:white;padding:26px;box-shadow:0 10px 34px #0d213514,0 1px 3px #0d21351a;color:inherit;text-decoration:none;transition:transform .18s,box-shadow .18s}
+.category-options a+a{--accent:#086b64;--tint:#e7f6f3}
+.category-options a:is(:hover,:focus-visible){transform:translateY(-4px);box-shadow:0 14px 36px #0d213526;outline:2px solid var(--accent);outline-offset:2px}
+.category-options strong{font-size:clamp(21px,2.2vw,26px);letter-spacing:-.035em;font-weight:700}
+.category-options span{font-size:15px;color:#4b5d72;line-height:1.5;margin:9px 0 20px;flex:1}
+.category-options small{font-size:11px;line-height:1.4;letter-spacing:.09em;font-weight:700;color:var(--accent);text-transform:uppercase;margin-bottom:9px}
+.category-options svg{width:100%;display:block;border-radius:10px;border:1px solid #172a4210;background:radial-gradient(#8698ae36 .85px,transparent 1px) 0 0/14px 14px,var(--tint);padding:8px 0;font-family:"Segoe UI",Arial,sans-serif}
+.category-options b{display:flex;align-items:center;justify-content:space-between;border-radius:9px;background:var(--accent);color:white;margin-top:22px;padding:12px 18px;font-size:15px;font-weight:600}
+.category-options b:after{content:'→';font:23px/1 Arial}
+@media(prefers-reduced-motion:reduce){.category-options a{transition:none}}
 #categoriesBack{color:white;text-decoration:none;padding:5px 9px;border:1px solid #ffffff55;border-radius:5px;white-space:nowrap}
 #categoriesBack:hover{background:#ffffff20}
-@media(max-width:680px){.category-options{grid-template-columns:1fr;gap:16px}.category-options svg{height:138px}#categories main{padding:0 14px}#categories header{gap:12px;font-size:12px}#categoriesBack{font-size:11px;padding:5px}#categoriesBack span{display:none}}
+@media(max-width:720px){
+ #categories header{height:57px;gap:10px}
+ #categories header small{font-size:11px;padding-left:10px}
+ #categories main{padding:23px 0}
+ #categories h1{margin-bottom:20px;font-size:24px}
+ .category-options{grid-template-columns:1fr;gap:18px}
+ .category-options a{padding:18px}
+ .category-options span{font-size:14px;margin:5px 0 12px}
+ .category-options svg{height:150px;padding:4px}
+ .category-options b{margin-top:14px}
+ #categoriesBack{font-size:11px;padding:5px}#categoriesBack span{display:none}
+}
 @media(max-width:400px){#titlebar .brand{display:none}}
 </style>
 </head>
 <body>
 <div id="categories">
-  <header><span class="category-brand">UNIMAP</span> Mapeamento de processos</header>
+  <header><span class="category-brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M8 9H28V27H8Z" fill="none" stroke="#98aec9" stroke-width="2.4"/><rect x="2" y="3" width="12" height="12" rx="3" fill="#ff5855"/><path d="M28 1L36 9 28 17 20 9Z" fill="white"/><circle cx="8" cy="27" r="6" fill="white"/><rect x="22" y="21" width="12" height="12" rx="3" fill="#ff5855"/></svg>UNIMAP</span><small>Mapeamento de processos</small></header>
   <main>
-    <h1>Escolha o tipo de fluxograma</h1>
+    <h1>Escolha o editor</h1>
     <div class="category-options">
       <a href="?editor=bpmn">
+        <small>Modelagem por raias</small><strong>BPMN</strong><span>Mapeie tarefas, eventos e decisões entre equipes e áreas.</span>
         <svg viewBox="0 0 360 188" aria-hidden="true">
           <defs><marker id="catArrow" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path fill="#42556d" d="M0 0L6 3L0 6Z"/></marker></defs>
           <g stroke="#8fa1b5" fill="white"><rect x="22" y="20" width="316" height="148"/><path d="M22 94H338M46 20V168"/></g>
@@ -392,11 +410,10 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
           <g stroke="#4270ac" fill="#e9f2ff"><rect x="111" y="38" width="76" height="38" rx="7"/><rect x="188" y="112" width="88" height="38" rx="7"/></g>
           <g text-anchor="middle" fill="#23364d" font-size="11"><text x="149" y="61">Conferir</text><text x="232" y="135">Reavaliar</text></g>
         </svg>
-        <strong>BPMN</strong>
-        <span>Modele processos com raias, eventos, tarefas e decisões.</span>
-        <b>Abrir BPMN →</b>
+        <b>Abrir BPMN</b>
       </a>
       <a href="funcional.html">
+        <small>Procedimento em A4 vertical</small><strong>Fluxograma Funcional</strong><span>Organize atividades, responsáveis e observações para impressão.</span>
         <svg viewBox="0 0 360 188" aria-hidden="true">
           <rect x="31" y="12" width="298" height="164" fill="white" stroke="#8fa1b5"/>
           <path d="M32 13H328V35H32Z" fill="#e7edf4"/>
@@ -407,9 +424,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
           <g text-anchor="middle" font-size="8" fill="#23364d"><text x="146" y="52">Início</text><text x="146" y="90">Danos?</text><text x="188" y="82">Sim</text><text x="157" y="116">Não</text><text x="223" y="90">Avaliar</text><text x="146" y="140">Transbordo</text><text x="146" y="167">A</text></g>
           <path stroke="#99acbf" stroke-width="3" d="M42 80h46M42 87h32M42 132h37M267 80h51M267 87h42M267 94h48M267 132h49M267 139h31"/>
         </svg>
-        <strong>Fluxograma Funcional</strong>
-        <span>Organize o procedimento em A4 vertical, com responsáveis, atividades e observações.</span>
-        <b>Abrir fluxograma vertical →</b>
+        <b>Abrir Fluxograma Funcional</b>
       </a>
     </div>
   </main>
