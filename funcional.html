@@ -83,6 +83,11 @@ summary{cursor:pointer;font-weight:600;color:#175795;padding-bottom:8px}
 #freeDecision .outlet select{padding:6px 3px;font-size:12px}
 #freeDecision .outlet label{min-width:0}
 #freeDecision .pickEnd{min-height:28px;justify-content:center;width:100%;margin-bottom:9px}
+[data-swap]{cursor:pointer;touch-action:manipulation;user-select:none}
+@media screen{
+ [data-swap]:hover rect,[data-swap]:focus-visible rect{fill:#e0efff;stroke:#1671ca}
+ [data-swap]:hover text,[data-swap]:focus-visible text{fill:#064c99}
+}
 #preview.picking [data-node]{cursor:crosshair}
 #preview.picking [data-node] .tools{display:none}
 article{position:relative}
@@ -166,7 +171,7 @@ dialog::backdrop{background:#14213666}
 </dialog>
 <dialog id="textDialog"><h2>Texto livre</h2>
 <label>Texto na folha<textarea id="looseValue" maxlength="300" rows="4"></textarea></label>
-<p>Dê dois cliques no símbolo para escrever. Arraste para mover. Clique no texto para editar ou excluir.</p>
+<p>Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste para mover. Clique no texto para editar ou excluir.</p>
 <div class="row"><button id="deleteText">Excluir</button><button onclick="this.closest('dialog').close()">Cancelar</button><button id="saveText" class="primary">Salvar</button></div></dialog>
 <dialog id="edgeDialog"><label>Em qual ligação inserir o processo?<select id="edgeChoice"></select></label>
 <div class="row"><button onclick="this.closest('dialog').close()">Cancelar</button><button id="chooseEdge" class="primary">Inserir</button></div></dialog>
@@ -192,7 +197,7 @@ dialog::backdrop{background:#14213666}
 <hr>
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
-<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Use + para inserir ou conectar. Dê dois cliques no símbolo para escrever. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
+<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Use + para inserir ou conectar. Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
 <div class="row"><h2 id="paletteTitle">Inserir símbolo</h2><button id="standalone">+ Avulso</button></div><div id="palette" class="symbols">
 <div id="freeDecision" class="decisionBox" hidden>
 <label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
@@ -221,7 +226,7 @@ dialog::backdrop{background:#14213666}
 <button id="erase">Excluir bloco</button>
 </div>
 </div>
-<div id="automatic"><h2>Etapas do fluxo</h2><p>Dê dois cliques no símbolo para escrever. Use + acima ou abaixo para inserir uma etapa. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
+<div id="automatic"><h2>Etapas do fluxo</h2><p>Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Use + acima ou abaixo para inserir uma etapa. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
 <select id="steps" aria-label="Selecionar etapa"></select>
 <div class="row" style="margin:10px 0">
 <button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
@@ -231,8 +236,8 @@ dialog::backdrop{background:#14213666}
 <details open><summary>Escolher símbolo da etapa</summary><div id="autoPalette" class="symbols">
 <div id="branches" class="decisionBox" hidden>
 <label>Pergunta da decisão<textarea id="autoQuestion" maxlength="110" placeholder="Há suspeita de danos?"></textarea></label>
-<label class="positive">Sim →<textarea id="yes" maxlength="155" placeholder="Ação se a resposta for sim"></textarea></label>
-<label class="negative">Não ↓<textarea id="no" maxlength="155" placeholder="Ação se a resposta for não"></textarea></label>
+<label class="positive"><span id="yesSide">Sim →</span><textarea id="yes" maxlength="155" placeholder="Ação se a resposta for sim"></textarea></label>
+<label class="negative"><span id="noSide">Não ↓</span><textarea id="no" maxlength="155" placeholder="Ação se a resposta for não"></textarea></label>
 <button id="editPorts">Escolher lados e destinos no desenho livre</button><p>Uma ação por linha. Em branco, o fluxo segue para a próxima etapa.</p>
 </div></div></details>
 <label>Atividade ou pergunta<textarea id="name" maxlength="110"></textarea></label>
@@ -303,6 +308,8 @@ function edit(i,scroll=true){
  const s=doc.steps[i];
  fields.forEach(k=>el(k)[k==='page'?'checked':'value']=s[k]);
  el('steps').value=i;
+ el('yesSide').textContent=s.flipped?'Sim ↓':'Sim →';
+ el('noSide').textContent=s.flipped?'Não →':'Não ↓';
  markSymbol(s.type);
  el('autoQuestion').value=s.name;
  el('branches').hidden=s.type!=='Decisão';
@@ -438,6 +445,35 @@ function branch(value,x,start,index,key){
  }
  return {svg,y};
 }
+function swapLabel(tag,x,y,index,size=12){
+ const title='Inverter Sim e Não nesta decisão';
+ return `<g data-swap="${index}" tabindex="0" role="button" aria-label="${tag} · ${title}"><title>${title}</title><rect x="${x-15}" y="${y-14}" width="30" height="20" rx="4" fill="white"/>${text([tag],x,y,size,true)}</g>`;
+}
+function swapAnswers(button){
+ if(placing||linking||pickingTag)return;
+ const i=+button.dataset.swap;
+ if(!doc.free){
+   const s=doc.steps[i];
+   snapshot();
+   s.flipped=!s.flipped;
+   [s.yes,s.no]=[s.no,s.yes];
+   refresh(i);
+   return;
+ }
+ const j=+button.closest('svg[data-page]').dataset.page;
+ const page=doc.free[j],n=page.nodes[i];
+ if(n?.kind!=='Decisão')return;
+ snapshot();sheet=j;pick=i;
+ for(const edge of page.edges){
+   if(matchesTag(edge,'Sim'))edge.tag='Não';
+   else if(matchesTag(edge,'Não'))edge.tag='Sim';
+ }
+ const {yesPort,noPort}=n;
+ delete n.yesPort;delete n.noPort;
+ if(yesPort)n.noPort=yesPort;
+ if(noPort)n.yesPort=noPort;
+ commitFree();
+}
 function layout(s,i){
  const owner=wrap(isSE()?'':s.owner,126),notes=wrap(s.notes,215);
  let svg='',bottom=0,controlY,controlR=112;
@@ -446,9 +482,10 @@ function layout(s,i){
    const h=Math.max(96,lines.length*48+24),mid=h/2;
    svg='<g data-move="1">'+path(`M290 0L402 ${mid}L290 ${h}L178 ${mid}Z`).replace('fill="none"','fill="white"')+text(lines,290,mid-lines.length*9+14)+'</g>';
    controlY=mid;
-   const left=branch(s.no,290,h,i,"no"),right=branch(s.yes,520,mid,i,"yes");
+   const down=s.flipped?'yes':'no',across=s.flipped?'no':'yes';
+   const left=branch(s[down],290,h,i,down),right=branch(s[across],520,mid,i,across);
    bottom=Math.max(left.y,right.y)+32;
-   svg+=path(`M402 ${mid}H520`)+text(['Sim'],432,mid-7,13,true)+text(['Não'],313,h+20,13,true);
+   svg+=path(`M402 ${mid}H520`)+swapLabel(s.flipped?'Não':'Sim',435,mid-9,i,13)+swapLabel(s.flipped?'Sim':'Não',320,h+20,i,13);
    svg+=left.svg+right.svg+path(`M290 ${left.y}V${bottom}M520 ${right.y}V${bottom}H294`,true)
      +`<circle cx="290" cy="${bottom}" r="3" fill="#283745"/>`;
  }else{
@@ -514,6 +551,8 @@ function draw(){
 }
 el('preview').onclick=e=>{
  if(canvas.querySelector('.inlineLabel'))return;
+ const answer=e.target.closest('[data-swap]');
+ if(answer){swapAnswers(answer);return}
  const button=e.target.closest('[data-op]');
  if(button){useControl(button);return}
  if(e.target.closest('.inlineLabel,[data-loose]')||placing||el('textDialog').open)return;
@@ -582,8 +621,8 @@ function convert(branchKey,branchIndex,locations){
      ends=[];
      let end=y+h;
      if(decision){
-       for(const [value,x,tag] of [[s.no,286,'Não'],[s.yes,523,'Sim']]){
-         let prev=id,t=tag,top=y+(tag==='Sim'?h/2:h);
+       for(const [value,x,tag] of [[s.no,s.flipped?523:286,'Não'],[s.yes,s.flipped?286:523,'Sim']]){
+         let prev=id,t=tag,top=y+(x===523?h/2:h);
          for(const label of value.split('\n').map(v=>v.trim()).filter(Boolean)){
            const b=add('Atividade',label,x,0,188);
            if(row.index===selected&&branchKey===(tag==='Sim'?'yes':'no')&&branchIndex--===0)pick=b;
@@ -658,7 +697,7 @@ function symbol(n,i,j){
  ${isSE()?boxRefs(n,-r,-b-5,2*r):n.person||n.remarks?text(['('+letters(i).toLowerCase()+')'],r-10,-b-5,11,true):''}</g>`;
 }
 // Compara rotas ortogonais, penalizando curvas e passagens pelo interior dos blocos.
-function route(e,boxes,reverse){
+function route(e,boxes,reverse,decision=false){
  const a=boxes[e.a],b=boxes[e.b];
  let best=Infinity,points;
  function test(p){
@@ -675,8 +714,8 @@ function route(e,boxes,reverse){
        if(!p.some(([x])=>x<Math.min(a.l,b.l)))cost+=1000;
      }else if(!p.some(([,y])=>y<Math.min(a.t,b.t)))cost+=1000;
    }
-   if(e.tag==='Sim'&&p[1][0]<p[0][0])cost+=50;
-   if(e.tag==='Não'&&p[1][1]>p[0][1])cost-=12;
+   if(!decision&&e.tag==='Sim'&&p[1][0]<p[0][0])cost+=50;
+   if(!decision&&e.tag==='Não'&&p[1][1]>p[0][1])cost-=12;
    for(let i=1;i<p.length;i++){
      const [x,y]=p[i-1],[u,v]=p[i];
      cost+=Math.abs(x-u)+Math.abs(y-v);
@@ -706,7 +745,7 @@ function route(e,boxes,reverse){
      test([[a.x,y],[a.x,out],[into,out],[into,b.y],[x,b.y]]);
    }
  }
- if(!points)return e.port?route({...e,port:undefined},boxes,reverse):'';
+ if(!points)return e.port?route({...e,port:undefined},boxes,reverse,decision):'';
  const [[x,y],[u,v]]=points;
  const half=Math.max(12,ctx.measureText(e.tag).width/2+4);
  const tx=Math.min(636-half,Math.max(156+half,x===u?x+(x>530?-1:1)*(half+15):x+Math.sign(u-x)*(half+5)));
@@ -714,7 +753,10 @@ function route(e,boxes,reverse){
  const [txEnd,tyEnd]=points.at(-1),[px,py]=points.at(-2);
  const angle=Math.atan2(tyEnd-py,txEnd-px)*180/Math.PI;
  const arrow=`<path transform="translate(${txEnd} ${tyEnd}) rotate(${angle})" d="M0 0L-9 -4V4Z" fill="#283745"/>`;
- return path('M'+points.map(p=>p.join(' ')).join('L'))+arrow+(e.tag?'<rect x="'+(tx-half)+'" y="'+(ty-12)+'" width="'+(2*half)+'" height="15" fill="white"/>'+text([e.tag],tx,ty,12,true):'');
+ const line=path('M'+points.map(p=>p.join(' ')).join('L'))+arrow;
+ const answer=decision&&outcomes.find(([tag])=>tag.toLowerCase()===e.tag.trim().toLowerCase());
+ if(answer)return line+swapLabel(answer[0],tx,ty,e.a);
+ return line+(e.tag?'<rect x="'+(tx-half)+'" y="'+(ty-12)+'" width="'+(2*half)+'" height="15" fill="white"/>'+text([e.tag],tx,ty,12,true):'');
 }
 function renderPage(p,j){
  p.nodes.forEach(bound);
@@ -733,7 +775,7 @@ function renderPage(p,j){
    const scale=limit<125?1155/(1280-limit):1;
    return '<g transform="translate(0 '+(1280*(1-scale))+') scale(1 '+scale+')">'+entries.map(o=>text([isSE()?noteCode(p.nodes[o.i]):'('+letters(o.i).toLowerCase()+')'],x,o.start+12,12,true,'start')+text(o.lines,x,o.start+30,13,false,'start')).join('')+'</g>';
  };
- return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b))).join('')+p.nodes.map((n,i)=>symbol(n,i,j)).join('');
+ return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão')).join('')+p.nodes.map((n,i)=>symbol(n,i,j)).join('');
 }
 let pickingTag='';
 function cancelPick(){
@@ -1102,7 +1144,7 @@ function chooseSymbol(button,change=false){
  el('exitLabel').hidden=change||!decision;
  const used=p?p.edges.filter(e=>e.a===i).map(e=>e.tag):[];
  const match=p?.edges.find(e=>e.a===i&&(e.port||directionOf(src,p.nodes[e.b]))===dir&&['Sim','Não'].includes(e.tag));
- el('exitTag').value=match?.tag|| (used.includes('Sim')&&!used.includes('Não')?'Não':used.includes('Não')&&!used.includes('Sim')?'Sim':dir==='down'?'Não':'Sim');
+ el('exitTag').value=match?.tag|| (used.includes('Sim')&&!used.includes('Não')?'Não':used.includes('Não')&&!used.includes('Sim')?'Sim':(dir==='down')!==Boolean(!p&&src.flipped)?'Não':'Sim');
  const samePage=!p&&decision?paginate().find(rows=>rows.some(r=>r.index===i)):null;
  el('connectExisting').hidden=change||(p?p.nodes.length<2:!samePage||samePage.length<2);
  el('destNode').replaceChildren(new Option('Escolha o destino',''));
@@ -1319,6 +1361,8 @@ function startText(e,svg){
 
 const canvas=el('preview');
 canvas.onkeydown=e=>{
+ const answer=e.target.closest('[data-swap]');
+ if(answer&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)swapAnswers(answer);return}
  if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-op]')){e.preventDefault();useControl(e.target.closest('[data-op]'))}
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&placing)textMode(false)});
@@ -1383,6 +1427,7 @@ canvas.onpointerdown=e=>{
  if(svg&&e.button===0&&(placing||e.target.closest('[data-loose]'))){
    e.preventDefault();startText(e,svg);return;
  }
+ if(e.target.closest('[data-swap]')){lastTap=null;return}
  const ctrl=e.target.closest('[data-op]');
  if(ctrl){
    if(e.button===0&&ctrl.dataset.op==='add')holdSymbol(ctrl,false);
