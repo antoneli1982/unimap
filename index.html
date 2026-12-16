@@ -389,6 +389,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 }
 @media(max-width:720px){.category-brand img{height:40px}.category-brand{font-size:15px;gap:7px}}
 @media(max-width:400px){#categories header small{display:none}#titlebar .brand{display:flex;padding:0}#titlebar .brand img{height:21px}#titlebar .qb{width:32px}#titlebar .quick{padding-left:2px}}
+@media(max-width:700px){#reviewFlow{display:none}}
 </style>
 </head>
 <body>
@@ -439,6 +440,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
       <button id="qUndo" class="qb" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><i class="ph" data-ico="undo"></i></button>
       <button id="qRedo" class="qb" title="Refazer (Ctrl+Y)" aria-label="Refazer"><i class="ph" data-ico="redo"></i></button>
     </div>
+    <button id="reviewFlow" style="color:white;background:#174c78;border:1px solid #97afc6;padding:5px 9px;border-radius:6px;white-space:nowrap">Revisar fluxo</button>
     <div id="docName" class="docname"></div>
     <div class="tb-right">
       <button class="qb pnl-toggle" data-target="#left" title="Painel de elementos e eventos" aria-label="Elementos e eventos" aria-controls="left"><i class="ph" data-ico="palette"></i></button>
@@ -3523,6 +3525,7 @@ const CMD = {
   print: { label: 'Imprimir', icon: 'print', keyLabel: 'Ctrl+P', run: () => Exporter.print() },
   docHtml: { label: 'Documentação (HTML)', icon: 'doc', run: () => Exporter.docHtml() },
   about: { label: 'Sobre o UNIMAP', icon: 'info', run: () => About.open() },
+  review: { label: 'Revisar fluxo', icon: 'find', run: () => reviewBpmn() },
   shortcuts: { label: 'Atalhos de teclado', icon: 'help', run: () => About.shortcuts() },
 };
 UI.deleteSel = function () {
@@ -3566,7 +3569,7 @@ const RIBBON = [
   },
   {
     id: 'help', label: 'Ajuda', groups: [
-      { title: 'UNIMAP', items: [{ cmd: 'shortcuts', big: true }, { cmd: 'about', big: true }] },
+      { title: 'UNIMAP', items: [{ cmd: 'review', big: true }, { cmd: 'shortcuts', big: true }, { cmd: 'about', big: true }] },
     ],
   },
 ];
@@ -4326,10 +4329,30 @@ const About = {
   },
 };
 
+function reviewBpmn(){
+ const notes=[],nodes=Ed.idx.acts.map((o,i)=>{
+   const label=Ed.nameOf(o).trim(),gateway=o.kind==='gateway',type=gateway?Sc.gatewayType(o.n):'';
+   const r=Router.box(o);
+   return {id:o.id,label,name:(i+1)+' · '+(label||KIND_LABEL[o.kind]),info:[KIND_LABEL[o.kind],X.text(o.n,'Description')].filter(Boolean).join(' · '),
+     start:o.kind==='start',end:o.kind==='end',boundary:Sc.isBoundary(o.n),action:['task','subprocess'].includes(o.kind),
+     gateway,choice:['Exclusive','ExclusiveNoMarker','Inclusive'].includes(type),parallel:type==='Parallel',
+     rect:{l:r.x,t:r.y,r:r.x+r.w,b:r.y+r.h}};
+ });
+ const links=Ed.idx.flows.map(({n})=>({a:n.a.From,b:n.a.To,tag:n.a.Name}));
+ for(const {n} of Ed.idx.flows){
+   const a=Ed.get(n.a.From),b=Ed.get(n.a.To);
+   if(a&&b&&a.proc!==b.proc)notes.push({n:nodes.find(o=>o.id===a.id),text:'Confira a sequência entre processos distintos. Verifique se é uma troca de mensagens.'});
+ }
+ openProcessReview({bpmn:true,nodes,links,notes,locate(n){
+   const o=Ed.get(n.id);if(o){Ed.select(o.id);View.centerOn(o);View.schedule()}
+ }});
+}
+document.getElementById('reviewFlow').onclick=reviewBpmn;
+
 /* ---------- atalhos de teclado ---------- */
 function keyboard() {
   window.addEventListener('keydown', e => {
-    if (document.querySelector('.modal-bk,.backstage')) return;
+    if (document.querySelector('.modal-bk,.backstage,.processReview')) return;
     if (View.isTyping(e)) return;
     const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     const run = (c) => { e.preventDefault(); UI.run(c); };
@@ -4407,5 +4430,6 @@ async function boot() {
 document.addEventListener('DOMContentLoaded', () => { boot().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;background:#fff;color:#b00;padding:20px;z-index:99999;white-space:pre-wrap">Erro ao iniciar o UNIMAP:\n${String(e && e.stack || e)}</pre>`); }); });
 
 </script>
+<script src="revisao.js?v=1"></script>
 </body>
 </html>
