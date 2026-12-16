@@ -137,7 +137,18 @@ dialog::backdrop{background:#14213666}
 #startFlow #openSaved{text-align:center;color:#175795}
 [data-box] .tools{opacity:0;pointer-events:none}
 [data-box]:is(:hover,:focus-within)>.tools,g.active [data-box]>.tools{opacity:1;pointer-events:auto}
-.tools [data-op]{cursor:pointer;touch-action:manipulation}
+.tools [data-op]{cursor:pointer;touch-action:none}
+.wirePreview{pointer-events:none}
+.wiring,.wiring *{cursor:crosshair}
+.wiring .tools{opacity:0!important;pointer-events:none!important}
+.wireTarget{filter:drop-shadow(0 0 4px #00a178)}
+.wireTarget>rect:first-child,.wireTarget>ellipse,.wireTarget>path:first-child{stroke:#04795a;stroke-width:3;fill:#dcf9ef}
+#wireNote{position:fixed;top:8px;left:50%;transform:translateX(-50%);background:#173c54;color:white;border-radius:9px;padding:10px 14px;z-index:8;max-width:94vw;width:max-content}
+#cancelWire{color:#183b50;margin-left:8px}
+#manualChoice{color:#12644e;background:#eefaf5;border-radius:6px;padding:8px;cursor:pointer}
+#manualChoice input{display:inline;width:auto;margin:0 6px 0 0}
+#symbolGrid[hidden]{display:none}
+@media print{.wirePreview,#wireNote{display:none}}
 @media print{#startFlow{display:none!important}}
 #symbolDialog{width:min(760px,96vw);max-height:94dvh;overflow:auto;border-radius:14px}
 #symbolDialog::backdrop{background:#10233b66}
@@ -184,8 +195,9 @@ label[hidden],#connectExisting[hidden]{display:none}
 <label>Conectar a bloco existente<select id="destNode"></select></label>
 <button id="makeConnection">Conectar</button>
 </div></div>
+<label id="manualChoice"><input id="manualPlace" type="checkbox">Posicionar no fluxo · escolha o símbolo e clique na folha</label>
 <div id="symbolGrid" class="symbols"></div>
-<div class="pickerFooter"><p id="pickerHelp"></p><button id="cancelPicker">Cancelar</button></div>
+<div class="pickerFooter"><p id="pickerHelp"></p><button id="confirmWire" class="primary" hidden>Conectar</button><button id="cancelPicker">Cancelar</button></div>
 </dialog>
 <dialog id="startFlow" aria-labelledby="startHeading">
 <h2 id="startHeading">Como deseja começar?</h2>
@@ -225,7 +237,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <hr>
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
-<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Use + para inserir ou conectar. Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
+<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Arraste o + até outra caixa para conectar ou solte no espaço livre para inserir. Clique no + para escolher o símbolo primeiro. Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
 <div class="row"><h2 id="paletteTitle">Inserir símbolo</h2><button id="standalone">+ Avulso</button></div><div id="palette" class="symbols">
 <div id="freeDecision" class="decisionBox" hidden>
 <label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
@@ -255,7 +267,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <button id="erase">Excluir bloco</button>
 </div>
 </div>
-<div id="automatic"><h2>Etapas do fluxo</h2><p>Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Use + acima ou abaixo para inserir uma etapa. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
+<div id="automatic"><h2>Etapas do fluxo</h2><p>Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste o + para conectar ou inserir no desenho livre. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
 <select id="steps" aria-label="Selecionar etapa"></select>
 <div class="row" style="margin:10px 0">
 <button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
@@ -279,6 +291,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <div class="guideHeading"><strong id="guideName">Símbolos</strong><button class="explainToggle" id="helpSwitch"></button></div>
 <div id="hint" role="status"></div>
 </div></div>
+<div id="wireNote" hidden><span id="wireMessage" role="status"></span><button id="cancelWire">Cancelar</button></div>
 <section id="preview" aria-label="Prévia A4"></section>
 </main>
 <script>
@@ -541,7 +554,7 @@ function layout(s,i){
    +path('M290 0V28',true)+at(28,`<g data-box="" data-tip="${s.type}">${svg}${actions(290,controlY,controlR,controlY)}</g>`)+path(`M290 ${28+bottom}V${height}`)+'</g>'};
 }
 function terminal(y,label,connector){
- return `<g data-tip="${connector?'Conector':'Início / Fim'}"><ellipse cx="290" cy="${y}" rx="${connector?20:60}" ry="20" fill="white" stroke="#283745" stroke-width="1.5"/>`+text([label],290,y+5,14,true)+'</g>';
+ return `<g data-terminal="${y===146?'start':'end'}" data-tip="${connector?'Conector':'Início / Fim'}"><ellipse cx="290" cy="${y}" rx="${connector?20:60}" ry="20" fill="white" stroke="#283745" stroke-width="1.5"/>`+text([label],290,y+5,14,true)+'</g>';
 }
 let automaticHeight=44;
 function paginate(){
@@ -662,8 +675,10 @@ function convert(branchKey,branchIndex,locations){
      if(decision){
        for(const [value,x,tag] of [[s.no,s.flipped?523:286,'Não'],[s.yes,s.flipped?286:523,'Sim']]){
          let prev=id,t=tag,top=y+(x===523?h/2:h);
+         let line=0;
          for(const label of value.split('\n').map(v=>v.trim()).filter(Boolean)){
            const b=add('Atividade',label,x,0,188);
+           if(locations)locations.set(row.index+'/'+(tag==='Sim'?'yes':'no')+'/'+line++,{sheet:j,index:b});
            if(row.index===selected&&branchKey===(tag==='Sim'?'yes':'no')&&branchIndex--===0)pick=b;
            const bh=geometry(p.nodes[b]).h;
            p.nodes[b].y=top+30+bh/2;
@@ -1245,7 +1260,7 @@ function directionOf(a,b){
 }
 const directions={up:'acima',down:'abaixo',left:'à esquerda',right:'à direita'};
 let menuSource=null,pressTimer=0;
-function chooseSymbol(button,change=false){
+function chooseSymbol(button,change=false,drop=null){
  clearTimeout(pressTimer);
  const node=button.closest('[data-node]'),row=button.closest('[data-i]'),branch=button.closest('[data-branch]');
  if(!node&&!row)return;
@@ -1254,7 +1269,10 @@ function chooseSymbol(button,change=false){
  const p=node?doc.free[j]:null;
  const src=node?p.nodes[i]:doc.steps[i];
  const decision=!branch&&(node?src.kind:src.type)==='Decisão';
- menuSource={button,change,i,j,dir,decision};
+ menuSource={button,change,i,j,dir,decision,drop};
+ el('manualChoice').hidden=change||!!drop;
+ el('manualPlace').checked=false;
+ el('symbolGrid').hidden=!!drop?.target;
  el('symbolTitle').textContent=change?'Trocar símbolo':'Adicionar '+directions[dir];
  el('exitLabel').hidden=change||!decision;
  const used=p?p.edges.filter(e=>e.a===i).map(e=>e.tag):[];
@@ -1270,6 +1288,12 @@ function chooseSymbol(button,change=false){
  if(p)p.nodes.forEach((n,k)=>{if(k!==i)el('destNode').add(new Option(letters(k)+' · '+(n.label||symbols[n.kind]),k))});
  el('makeConnection').disabled=true;
  el('pickerHelp').textContent=change?'O texto e as ligações serão mantidos.':decision?'Se a saída já estiver ligada, o novo símbolo entra antes do destino.':el('connectExisting').hidden?'Escolha o símbolo a inserir.':'Escolha um símbolo ou conecte a um bloco existente.';
+ if(menuSource.drop){
+   el('symbolTitle').textContent=menuSource.drop.target?'Conectar à caixa selecionada':'Inserir neste ponto';
+   el('connectExisting').hidden=true;
+   el('pickerHelp').textContent=menuSource.drop.target?'A saída escolhida passará a apontar para esta caixa.':'Escolha o símbolo para o ponto marcado.';
+ }
+ el('confirmWire').hidden=!menuSource.drop?.target;
  el('symbolDialog').showModal();
  el('symbolDialog').scrollTop=0;
 }
@@ -1300,9 +1324,11 @@ el('makeConnection').onclick=()=>{
 };
 el('standalone').onclick=()=>{
  menuSource={standalone:true};
+ el('manualChoice').hidden=true;el('symbolGrid').hidden=false;
  el('symbolTitle').textContent='Inserir símbolo avulso';
  el('exitLabel').hidden=el('connectExisting').hidden=true;
  el('pickerHelp').textContent='O novo bloco ficará sem ligação com os demais.';
+ el('confirmWire').hidden=true;
  el('symbolDialog').showModal();
  el('symbolDialog').scrollTop=0;
 };
@@ -1318,11 +1344,14 @@ function replaceSymbol(kind,save=true){
  commitFree(true);
  if(kind==='Decisão')el('freeDecision').scrollIntoView({block:'nearest'});
 }
+el('confirmWire').onclick=()=>applySymbol('Atividade');
 function applySymbol(kind){
  if(menuSource.standalone){el('symbolDialog').close();return insert(kind)}
  const {button,change,i,j,decision}=menuSource;
  const tag=decision?el('exitTag').value:'';
  el('symbolDialog').close();
+ if(menuSource.drop)return placeWire(menuSource.drop,kind,tag);
+ if(!change&&el('manualPlace').checked)return beginWire(button,null,kind,tag);
  if(!change)return useControl(button,kind,tag);
  if(doc.free){sheet=j;pick=i;replaceSymbol(kind)}
  else{selected=i;convert();replaceSymbol(kind,false)}
@@ -1537,6 +1566,110 @@ function doubleTap(e){
 }
 document.addEventListener('pointerup',()=>clearTimeout(pressTimer),true);
 document.addEventListener('pointercancel',()=>clearTimeout(pressTimer),true);
+// O desenho provisório nunca entra no arquivo, no histórico ou na impressão.
+let wire=null;
+function beginWire(button,event,kind='',tag=''){
+ const svg=button.ownerSVGElement,box=button.getBoundingClientRect();
+ const start=new DOMPoint(box.x+box.width/2,box.y+box.height/2).matrixTransform(svg.getScreenCTM().inverse());
+ const layer=document.createElementNS(svg.namespaceURI,'g');
+ layer.setAttribute('class','wirePreview');
+ svg.append(layer);
+ wire={button,svg,layer,start,kind,tag,id:event?.pointerId,x:event?.clientX,y:event?.clientY,active:!!kind};
+ if(event)canvas.setPointerCapture(event.pointerId);
+ else{
+   canvas.classList.add('wiring');
+   el('wireNote').hidden=false;
+   el('wireMessage').textContent=symbols[kind]+' · Clique no espaço livre para inserir ou em uma caixa para conectar.';
+ }
+}
+function clearWire(){
+ const w=wire;
+ wire=null;
+ w?.layer.remove();
+ w?.target?.classList.remove('wireTarget');
+ canvas.classList.remove('wiring');
+ el('wireNote').hidden=true;
+ return w;
+}
+function wirePoint(e){
+ const w=wire;
+ if(!w.svg.isConnected){clearWire();return}
+ const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(w.svg.getScreenCTM().inverse());
+ const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-node],[data-box],[data-terminal]');
+ const target=hit?.ownerSVGElement===w.svg?hit:null;
+ if(w.target!==target){
+   w.target?.classList.remove('wireTarget');
+   w.target=target;
+ }
+ const own=w.button.closest('[data-node],[data-box]');
+ w.valid=target?target!==own:x>=152&&x<=640&&y>=112&&y<=1289&&document.elementFromPoint(e.clientX,e.clientY)?.closest('svg')===w.svg;
+ target?.classList.toggle('wireTarget',w.valid);
+ const n=freeNode(w.kind||'Atividade','',Math.round(x),Math.round(y),w.kind==='Conector'?84:w.kind==='Início / Fim'?126:164);
+ bound(n);w.node=n;
+ if(!target&&doc.free&&w.kind&&doc.free[+w.svg.dataset.page].nodes.some(m=>collides(n,m)))w.valid=false;
+ const c=w.valid?'#087957':'#be3036';
+ const {x:a,y:b}=w.start,vertical=['up','down'].includes(w.button.dataset.dir);
+ const path=vertical?'V'+y+'H'+x:'H'+x+'V'+y;
+ w.layer.innerHTML='<path d="M'+a+' '+b+path+'" stroke="'+c+'" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>'+
+   '<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+c+'"/>'+
+   (target?'':'<g transform="translate('+n.x+' '+n.y+')" opacity=".87">'+glyph(n)+'<rect x="-'+geometry(n).r+'" y="-'+geometry(n).h/2+'" width="'+geometry(n).r*2+'" height="'+geometry(n).h+'" stroke="'+c+'" stroke-dasharray="4 3" fill="none"/></g>');
+}
+function autoKey(box){
+ const line=box.querySelector(':scope > [data-branch]')?.dataset;
+ return line?line.index+'/'+line.branch+'/'+line.line:+box.closest('[data-i]').dataset.i;
+}
+function placeWire(w,kind,tag){
+ const j=+w.svg.dataset.page,source=w.button.closest('[data-node],[data-box]');
+ const dir=w.button.dataset.dir,automatic=!doc.free;
+ let a,b;
+ if(automatic){
+   const map=new Map();
+   convert(undefined,undefined,map);
+   a=map.get(autoKey(source)).index;
+   if(w.target)b=w.target.dataset.terminal==='start'?0:w.target.dataset.terminal==='end'?doc.free[j].nodes.length-1:map.get(autoKey(w.target)).index;
+ }else{
+   a=+source.dataset.node;
+   if(w.target)b=+w.target.dataset.node;
+ }
+ const p=doc.free[j],base=p.nodes[a];
+ const decision=base.kind==='Decisão';
+ const previous=decision?p.edges.find(e=>e.a===a&&e.tag===tag):p.edges.find(e=>e.a===a&&e.b===b);
+ const n=freeNode(kind,'',w.node.x,w.node.y,kind==='Conector'?84:kind==='Início / Fim'?126:164);
+ if(!w.target){
+   bound(n);
+   if(p.nodes.some(m=>collides(n,m))){
+     if(automatic)el('undo').click();
+     alert('O símbolo não cabe aqui. Escolha um espaço livre entre as caixas.');return;
+   }
+ }
+ if(!automatic)snapshot();
+ sheet=j;
+ if(!w.target)b=p.nodes.push(n)-1;
+ if(previous){previous.b=b;previous.port=dir}
+ else p.edges.push({a,b,tag:decision?tag:'',port:dir});
+ pick=w.target?a:b;
+ commitFree();
+ if(!w.target)focusNew(kind);
+}
+function finishWire(e){
+ wirePoint(e);
+ const w=clearWire();
+ if(!w?.valid)return;
+ if(w.kind)return placeWire(w,w.kind,w.tag);
+ const decision=w.button.closest('[data-node],[data-box]').dataset.tip==='Decisão'&&!w.button.closest('[data-branch]');
+ if(w.target&&!decision)return placeWire(w,'Atividade','');
+ chooseSymbol(w.button,false,w);
+}
+el('cancelWire').onclick=clearWire;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wire)clearWire()});
+document.addEventListener('pointerdown',e=>{
+ if(!wire?.kind)return;
+ if(e.target.closest('#wireNote'))return;
+ if(!canvas.contains(e.target)){clearWire();return}
+ e.preventDefault();e.stopPropagation();
+ if(e.button===0)finishWire(e);else clearWire();
+},true);
+
 canvas.oncontextmenu=e=>{if(e.target.closest('[data-op],[data-node],[data-move]'))e.preventDefault()};
 canvas.onpointerdown=e=>{
  const editing=canvas.querySelector('.inlineLabel');
@@ -1548,7 +1681,7 @@ canvas.onpointerdown=e=>{
  if(e.target.closest('[data-swap]')){lastTap=null;return}
  const ctrl=e.target.closest('[data-op]');
  if(ctrl){
-   if(e.button===0&&ctrl.dataset.op==='add')holdSymbol(ctrl,false);
+   if(e.button===0&&ctrl.dataset.op==='add'&&!wire){e.preventDefault();lastTap=null;beginWire(ctrl,e)}
    return;
  }
  if(doubleTap(e))return;
@@ -1589,6 +1722,10 @@ canvas.onpointerdown=e=>{
  else if(n.kind==='Decisão')el('freeDecision').scrollIntoView({block:'nearest'});
 };
 canvas.onpointermove=e=>{
+ if(wire&&(wire.kind||wire.id===e.pointerId)){
+   if(!wire.active&&Math.hypot(e.clientX-wire.x,e.clientY-wire.y)<6)return;
+   wire.active=true;canvas.classList.add('wiring');wirePoint(e);return;
+ }
  if(textDrag?.id===e.pointerId){
    const d=textDrag,dx=e.clientX-d.x,dy=e.clientY-d.y;
    if(!d.moved){if(Math.hypot(dx,dy)<3)return;snapshot();d.moved=true}
@@ -1613,6 +1750,12 @@ canvas.onpointermove=e=>{
  draw();
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+ if(wire?.id===e.pointerId){
+   if(e.type!=='pointerup')clearWire();
+   else if(wire.active)finishWire(e);
+   else chooseSymbol(clearWire().button);
+   return;
+ }
  if(textDrag?.id===e.pointerId){
    const d=textDrag;textDrag=null;
    if(d.moved)persist();else if(e.type==='pointerup')editText(d.n);
