@@ -1132,9 +1132,8 @@ function nearEdge(p,lines,x,y,skip=-1){
    if(edge.a===skip||edge.b===skip)return;
    for(let i=1;i<pts.length;i++){
      const [a,b]=pts[i-1],[u,v]=pts[i];
-     const dx=Math.max(0,Math.min(a,u)-x,x-Math.max(a,u));
-     const dy=Math.max(0,Math.min(b,v)-y,y-Math.max(b,v));
-     const dist=Math.hypot(dx,dy);
+     const dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+     const dist=Math.hypot(x-a-t*dx,y-b-t*dy);
      if(dist<best){id=k;best=dist}
    }
  });
@@ -1951,7 +1950,13 @@ function previewDirect(hit){
  if(pts.length===2){
    const [a,b]=pts;
    const same=a[0]===b[0]||a[1]===b[1];
-   s+='<path fill="none" stroke="'+(same?'#087b5c':'#1168c1')+'" stroke-width="2.6" stroke-dasharray="5 3" d="M'+a.join(' ')+'L'+b.join(' ')+'"/>';
+   let line=pts;
+   if(hit&&el('directStyle').value==='elbow'){
+     const ids=w.nodes.slice(),pins=w.pins.slice(),side=w.stage==='pick'?w.side:1;
+     ids[side]=hit.i;pins[side]=hit.pin;
+     if(ids[0]!==ids[1])line=pinRoute({a:ids[0],b:ids[1],fromPin:pins[0],toPin:pins[1],port:pinSide(pins[0])},nodeBoxes(doc.free[w.j]));
+   }else if(!hit&&w.edge)line=snapLines(doc.free[w.j])[doc.free[w.j].edges.indexOf(w.edge)];
+   s+='<path fill="none" stroke="'+(same?'#087b5c':'#1168c1')+'" stroke-width="2.6" stroke-dasharray="5 3" d="M'+a.join(' ')+'L'+line.slice(1).map(pt=>pt.join(' ')).join('L')+'"/>';
  }
  pts.forEach(([x,y],i)=>{s+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+(i?'#06835d':'#1268bf')+'" stroke="white" stroke-width="2"/>'});
  group.innerHTML=s;svg.append(group);
@@ -2011,7 +2016,13 @@ function directDown(ev){
    const p=doc.free[w.j];
    const dec=p.nodes[hit.i].kind==='Decisão';
    el('directTag').hidden=!dec;
-   el('directTag').value=p.edges.find(e=>e.a===hit.i&&(e.port||directionOf(p.nodes[e.a],p.nodes[e.b]))===pinSide(hit.pin)&&['Sim','Não'].includes(e.tag))?.tag||(p.edges.some(e=>e.a===hit.i&&e.tag==='Sim')?'Não':'Sim');
+   if(dec){
+     const paths=snapLines(p);
+     const branches=p.edges.map((e,i)=>({e,start:paths[i][0]})).filter(({e,start})=>start&&e.a===hit.i&&['Sim','Não'].includes(e.tag));
+     const distance=({start})=>Math.hypot(hit.xy[0]-start[0],hit.xy[1]-start[1]);
+     branches.sort((a,b)=>distance(a)-distance(b));
+     el('directTag').value=branches.length>1||branches.length&&distance(branches[0])<10?branches[0].e.tag:branches[0]?.e.tag==='Sim'?'Não':'Sim';
+   }
    el('directHint').textContent=dec?'Escolha Sim ou Não e clique no destino.':'Clique na chegada. Alt ignora o alinhamento.';
    previewDirect();
  }else return commitDirect(hit);
@@ -2029,6 +2040,7 @@ el('directReset').onclick=()=>{
 };
 el('directStyle').onchange=()=>{
  const w=precise;
+ if(w?.pending)return previewDirect(w.pending);
  if(!w?.edge)return;
  commitDirect({i:w.nodes[1],pin:w.pins[1],j:w.j});
 };
