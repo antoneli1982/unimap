@@ -122,7 +122,7 @@ function tables(d){
   ['Responsáveis','Na aba Responsáveis, associe cada ID a uma função. No modelo SESÉ, use os IDs separados por vírgula nas atividades.'],
   ['Referências','Deixe as referências em branco para a numeração automática. Estilos disponíveis: numbers, letters, lower e roman.'],
   ...(free?[['Atividades','Use um ID único por folha. X e Y indicam o centro do símbolo. Mantenha os símbolos dentro da área de atividades.'],['Ligações','Uma linha por seta. Use os IDs da mesma folha. Em uma decisão, informe Sim ou Não e escolha Cima, Baixo, Esquerda ou Direita. Deixe o lado vazio para o traçado automático.']]:[['Etapas','Edite na ordem do fluxo. Para uma decisão, escreva uma ação por linha em Sim e Não.']]),
-  ['Símbolos',Object.values(symbols).join(' • ')],['Textos','Informe a folha, o texto livre e as coordenadas. Para mudar o logo, clique na imagem no próprio editor.']]);
+  ['Símbolos',Object.values(symbols).join(' • ')],['Textos','Informe a folha, o texto auxiliar e as coordenadas. Para mudar o logo, clique na imagem no próprio editor.']]);
  if(d.logo)add('Imagem',[35],['Logo UniMap'],d.logo.match(/.{1,28000}/g).map(v=>[v]),true);
  return book;
 }
@@ -234,7 +234,7 @@ function figure(d,p,j,total,offset){
    }
    column(entries,k==='remarks'?652:10,k==='remarks'?235:134);
  }
- (d.texts||[]).forEach((n,i)=>{if(n.page===j){const l=wrap(n.value,300,15);shape('Texto livre '+(i+1),n.x,n.y-15,Math.min(310,900-n.x),l.length*19+4,l,15)}});
+ (d.texts||[]).forEach((n,i)=>{if(n.page===j){const l=wrap(n.value,300,15);shape('Texto auxiliar '+(i+1),n.x,n.y-15,Math.min(310,900-n.x),l.length*19+4,l,15)}});
  return '<xdr:wsDr xmlns:xdr="'+xdr+'" xmlns:a="'+art+'" xmlns:r="'+rel+'">'+body+'</xdr:wsDr>';
 }
 function paper(se){
