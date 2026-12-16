@@ -260,11 +260,14 @@ label[hidden],#connectExisting[hidden]{display:none}
 #confirmRemove{background:#b92231;color:white;border-color:#b92231}
 #removeDialog select{width:100%}
 @media screen{
- article.canRemove{margin-top:48px;scroll-margin-top:48px}
- article.canRemove+article{margin-top:62px}
- .removeHere{position:absolute;right:0;top:-40px;padding:6px 10px;font-size:12px}
+ article.withPageActions{margin-top:48px;scroll-margin-top:48px}
+ article.withPageActions+article{margin-top:62px}
+ .pageActions{position:absolute;left:0;right:0;top:-40px;display:flex;align-items:center;gap:6px;font-size:12px;color:#244567}
+ .pageActions strong{margin-right:auto}
+ .pageActions button{font-size:12px;padding:6px 10px;white-space:nowrap}
+ .pageActions button:disabled{opacity:.44;cursor:default}
 }
-@media print{.removeHere{display:none!important}}
+@media print{.pageActions{display:none!important}}
 #newSheet{color:#125a46;border-color:#82bfae}
 #visioDialog,#pageDialog,#textDialog{width:min(430px,94vw);padding:22px}
 #visioDialog p,#pageDialog p{font-size:14px;line-height:1.5}
@@ -750,6 +753,16 @@ function paginate(){
  });
  return pages;
 }
+function pageActions(j,total){
+ const n=j+1;
+ return `<div class="pageActions" role="group" aria-label="Ações da página ${n}">
+   <strong>Página ${n} de ${total}</strong>
+   <button data-arrange="copy" data-index="${j}" aria-label="Duplicar página ${n}" title="Inserir uma cópia logo abaixo">Duplicar página</button>
+   <button data-arrange="up" data-index="${j}" aria-label="Subir página ${n}" ${j===0?'disabled':''}>↑ Subir</button>
+   <button data-arrange="down" data-index="${j}" aria-label="Descer página ${n}" ${n===total?'disabled':''}>↓ Descer</button>
+   ${doc.free&&total>1?`<button class="removeHere" data-remove-page="${j}" aria-haspopup="dialog">Excluir página ${n}</button>`:''}
+ </div>`;
+}
 function draw(){
  if(precise)endDirect();
  const pages=doc.free||paginate();
@@ -762,7 +775,7 @@ function draw(){
    let y=0,body='';
    if(!doc.free)for(const r of rows){body+=at(y,r.svg);y+=r.height}
    const end=174+y*scale,more=j<pages.length-1;
-   return `<article class="${isSE()?'sesePage':''} ${canRemove?'canRemove':''}"><svg xmlns:xlink="http://www.w3.org/1999/xlink" data-page="${j}" viewBox="${isSE()?'0 -78 900 1368':'0 0 900 1290'}" xmlns="http://www.w3.org/2000/svg">
+   return `<article class="${isSE()?'sesePage':''} withPageActions"><svg xmlns:xlink="http://www.w3.org/1999/xlink" data-page="${j}" viewBox="${isSE()?'0 -78 900 1368':'0 0 900 1290'}" xmlns="http://www.w3.org/2000/svg">
    <defs><marker id="tip${j}" markerWidth="7" markerHeight="7" refX="6.9" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#283745"/></marker></defs>
    ${isSE()?seHeader(j,pages.length):regularHeader(j,pages.length)}
    <rect x="2" y="78" width="896" height="34" fill="#edf0f4"/>
@@ -775,10 +788,12 @@ function draw(){
    ${isSE()?directory():''}
    ${observationColumn(rows,j,pages.length,scale)}
    ${looseTexts(j,pages.length)}
-   </svg>${canRemove?`<button class="removeHere" data-remove-page="${j}" aria-haspopup="dialog">Excluir página ${j+1}</button>`:''}</article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
+   </svg>${pageActions(j,pages.length)}</article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
  }).join('');
 }
 el('preview').onclick=e=>{
+ const control=e.target.closest('[data-arrange]');
+ if(control)return arrangePage(Number(control.dataset.index),control.dataset.arrange);
  const remove=e.target.closest('[data-remove-page]');
  if(remove)return askRemovePage(Number(remove.dataset.removePage));
  if(precise||e.target.closest('.sheetInput,[data-field],[data-minus],[data-addrole]')||canvas.querySelector('.inlineLabel,.sheetInput'))return;
@@ -1605,6 +1620,33 @@ function addPage(){
  dialog.showModal();
 }
 el('newSheet').onclick=addPage;
+function arrangePage(index,action){
+ if(!['copy','up','down'].includes(action))return;
+ if(!doc.free&&!confirm('Para organizar as páginas, o fluxo automático passará para desenho livre. Continuar?'))return;
+ const pages=doc.free||freePages(),copy=action==='copy';
+ const dest=index+(action==='up'?-1:1);
+ if(!pages[index]||(!copy&&!pages[dest]))return;
+ textMode(false);endDirect();clearWire();snapshot();
+ // Os índices das setas são locais. Só textos e blocos independentes usam o número da folha.
+ for(const key of ['blocks','texts']){
+   if(!doc[key])continue;
+   doc[key]=doc[key].flatMap(item=>{
+     const page=Math.min(item.page,pages.length-1);
+     if(copy&&page===index)return [{...item,page},{...item,page:dest}];
+     const next=copy?(page>index?page+1:page):(page===index?dest:page===dest?index:page);
+     return [{...item,page:next}];
+   }).sort((a,b)=>a.page-b.page);
+ }
+ if(copy)pages.splice(dest,0,structuredClone(pages[index]));
+ else [pages[index],pages[dest]]=[pages[dest],pages[index]];
+ doc.free=pages;
+ pick=sheet===index?pick:0;
+ sheet=dest;refresh();
+ const article=canvas.children[dest];
+ article.scrollIntoView({block:'start'});
+ const button=article.querySelector('[data-arrange="'+action+'"]');
+ if(!button.disabled)button.focus({preventScroll:true});
+}
 function askRemovePage(index){
  const pages=doc.free;
  if(!pages||pages.length<2||!pages[index])return;
@@ -2250,7 +2292,7 @@ document.addEventListener('pointerdown',e=>{
  if(precise&&!canvas.contains(e.target)&&!e.target.closest('#directBar'))endDirect();
 },true);
 canvas.addEventListener('pointerdown',ev=>{
- if(ev.button!==0||placing||wire||ev.target.closest('.inlineLabel,.headerEdit,.removeHere'))return;
+ if(ev.button!==0||placing||wire||ev.target.closest('.inlineLabel,.headerEdit,.pageActions'))return;
  const line=ev.target.closest('[data-edge]');
  if(!precise&&(!line||ev.target.closest('[data-swap]')||linking||pickingTag))return;
  ev.preventDefault();ev.stopImmediatePropagation();
@@ -2450,7 +2492,7 @@ el('cancelWire').onclick=clearWire;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wire)clearWire()});
 document.addEventListener('pointerdown',e=>{
  if(!wire?.kind)return;
- if(e.target.closest('#wireNote'))return;
+ if(e.target.closest('#wireNote,.pageActions'))return;
  if(!canvas.contains(e.target)){clearWire();return}
  e.preventDefault();e.stopPropagation();
  if(e.button===0)finishWire(e);else clearWire();
@@ -2458,7 +2500,7 @@ document.addEventListener('pointerdown',e=>{
 
 canvas.oncontextmenu=e=>{if(e.target.closest('[data-op],[data-node],[data-move]'))e.preventDefault()};
 canvas.onpointerdown=e=>{
- if(e.target.closest('.headerEdit'))return;
+ if(e.target.closest('.headerEdit,.pageActions'))return;
  const header=e.target.closest('[data-header]');
  if(header&&e.button===0&&!placing){
    e.preventDefault();
@@ -3176,5 +3218,5 @@ if(!demo&&!returnDemo)startMenu();
 <script src="excel.js?v=9"></script>
 <script src="visio.js?v=1"></script>
 <script src="revisao.js?v=3"></script>
-<script src="assistente.js?v=fluxoana10"></script>
+<script src="assistente.js?v=fluxoana11"></script>
 </html>
