@@ -112,6 +112,7 @@ function tables(d){
    add('Etapas',[42,23,24,50,33,33,16,15,18,18,20],['Atividade','Símbolo','Responsável','Observações','Sim','Não','Nova folha','Invertido','IDs das funções','Ref. caixa','Ref. observação'],d.steps.map(s=>[s.name,symbols[s.type],s.owner,s.notes,s.yes,s.no,yn(s.page),yn(s.flipped),...refs(s)]));
  }
  add('Responsáveis',[14,18,55],['ID','Referência','Função'],(cfg?.roles||[]).map(r=>[r.id,r.code,r.name]));
+ if(d.blocks?.length)add('Observações',[12,72],['Folha','Texto'],d.blocks.map(n=>[n.page+1,n.value]));
  add('Textos',[12,64,14,14],['Folha','Texto','X','Y'],(d.texts||[]).map(t=>[t.page+1,t.value,t.x,t.y]));
  add('Orientações',[27,92],['UniMap','Como editar'],[
   ['Desenho','As abas Fluxo reproduzem as folhas em A4. Clique nas formas para editar os textos. Selecione as setas para ajustar o traçado.'],
@@ -223,6 +224,10 @@ function figure(d,p,j,total,offset){
  if(se)column(d.sese.roles.map((r,i)=>({text:r.name?roleCode(r,i)+' · '+r.name:'',y:125,key:'Função '+r.id})).filter(e=>e.text),10,134);
  for(const k of se?['remarks']:['person','remarks']){
    const entries=p.nodes.map((n,i)=>({key:(k==='remarks'?'Observação ':'Função ')+letters(i),y:n.y-22,text:n[k]?ref(n,i)+'\n'+n[k]:''})).filter(e=>e.text).sort((a,b)=>a.y-b.y);
+   if(k==='remarks'){
+     const extra=(d.blocks||[]).map((n,i)=>({key:'Bloco de observação '+(i+1),y:122,text:n.value,page:n.page})).filter(n=>Math.min(n.page,total-1)===j);
+     entries.unshift(...extra);
+   }
    column(entries,k==='remarks'?652:10,k==='remarks'?235:134);
  }
  (d.texts||[]).forEach((n,i)=>{if(n.page===j){const l=wrap(n.value,300,15);shape('Texto livre '+(i+1),n.x,n.y-15,Math.min(310,900-n.x),l.length*19+4,l,15)}});
@@ -374,6 +379,7 @@ function importTables(book,title){
    }
    if(cfg.active||roles.size||cfg.preview)d.sese=cfg;
    if(book.has('Imagem'))d.logo=book.get('Imagem').slice(1).map(r=>r[0]).join('');
+   if(book.has('Observações'))d.blocks=getRows('Observações',['Folha','Texto']).map(({get,place})=>({page:num(get('Folha'),place,1,500,true)-1,value:get('Texto',520)}));
    d.texts=getRows('Textos',['Folha','Texto','X','Y']).map(({get,place})=>({page:num(get('Folha'),place,1,500,true)-1,value:get('Texto',300),x:num(get('X'),place,0,900),y:num(get('Y'),place,-78,1290)}));
  }else d.title=title.slice(0,65);
  function references(n,get,place){

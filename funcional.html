@@ -216,8 +216,6 @@ label[hidden],#connectExisting[hidden]{display:none}
 #exampleDrawing .emphasis :is(rect,ellipse,path){stroke:#08795b;stroke-width:2.4}
 #exampleDrawing .emphasis [fill=white]{fill:#d3f7eb}
 #exampleDrawing .emphasis text{font-weight:700;fill:#00533e}
-#directBtn svg{width:36px}#directBtn{position:sticky;top:0;z-index:3;width:100%;display:flex;justify-content:center;align-items:center;gap:10px;color:#12538c;border-color:#82aed4;background:#f2f8ff;margin:0 0 10px}
-#directBtn[aria-pressed=true]{background:#12538c;color:white}
 #directBar{position:fixed;top:6px;left:50%;z-index:13;transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:#0c2c48;color:white;border-radius:10px;box-shadow:0 4px 17px #0a213f33;padding:8px 11px;width:max-content;max-width:97vw;flex-wrap:wrap}
 #directBar[hidden],#directBar [hidden]{display:none}
 #directBar button,#directBar select{width:auto;color:#173851;margin:0}
@@ -230,6 +228,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 [data-edge]:hover .edgeInk{stroke:#0879c2;stroke-width:2.5}
 .paperControl,.sideField{cursor:pointer;touch-action:manipulation}
 .paperControl text{fill:#09634d}
+@media screen{[data-field="block"] rect{fill:#f6fafc;stroke:#b9cedd}[data-field="remark"] rect{stroke:#dce6ed}}
 .sideField:hover rect,.sideField:focus rect{stroke:#2c92c9;fill:#eaf8ff}
 .sheetInput{position:absolute;z-index:5;margin:0;font:14px/1.35 Arial;color:#193d52;border:2px solid #1177b7;background:white;resize:vertical;padding:5px}
 @media print{#directBar,.paperControl,.sheetInput,.pinPreview,.lineHit{display:none!important}.sideField rect{stroke:none!important;fill:none!important}.edgeInk{stroke:#283745!important;stroke-width:1.4!important}}
@@ -282,7 +281,6 @@ label[hidden],#connectExisting[hidden]{display:none}
 <div class="row"><button onclick="this.closest('dialog').close()">Cancelar</button><button id="chooseEdge" class="primary">Inserir</button></div></dialog>
 <main>
 <div class="editorPanel"><aside>
-<button id="directBtn" aria-pressed="false"><svg viewBox="0 0 36 16" width="36" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="4" cy="8" r="3"/><path d="M7 8H32M25 2L32 8L25 14"/></svg>Conector direto</button>
 <h2>Identificação do processo</h2><p>Clique no cabeçalho da folha para editar. Use Tab para passar ao próximo campo.</p>
 <label>Título<input id="title" maxlength="65"></label>
 <div class="row"><label>Código<input id="code" maxlength="22"></label><label>Revisão<input id="rev" maxlength="10"></label></div>
@@ -357,7 +355,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <div class="guideHeading"><strong id="guideName">Símbolos</strong><button class="explainToggle" id="helpSwitch"></button></div>
 <div id="hint" role="status"></div>
 </div></div>
-<div id="directBar" hidden><span role="status" id="directHint"></span><select aria-label="Resposta da decisão" id="directTag" hidden><option>Sim</option><option>Não</option></select><select aria-label="Traçado" id="directStyle"><option value="straight">Reto</option><option value="elbow">Cotovelo</option></select><button id="directConfirm" hidden>Confirmar ligação</button><button id="directReset">Automático</button><button id="directCancel">Cancelar</button></div>
+<div id="directBar" hidden><span role="status" id="directHint"></span><select aria-label="Traçado" id="directStyle"><option value="straight">Reto</option><option value="elbow">Cotovelo</option></select><button id="directReset">Automático</button><button id="directCancel">Cancelar</button></div>
 <div id="wireNote" hidden><span id="wireMessage" role="status"></span><button id="cancelWire">Cancelar</button></div>
 <section id="preview" aria-label="Prévia A4"></section>
 </main>
@@ -413,6 +411,7 @@ function parse(raw){
  !d.steps.every(s=>fields.every(k=>k==='page'?typeof s.page==='boolean':k==='type'?kinds.includes(s.type):valid(s,k))))throw Error();
  if(d.free!==undefined&&!validFree(d.free))throw Error();
  if(!validSE(d))throw Error();
+ if(d.blocks!==undefined&&(!Array.isArray(d.blocks)||!d.blocks.every(n=>Number.isInteger(n.page)&&n.page>=0&&typeof n.value==='string'&&n.value.length<=520&&n.value.trim())))throw Error('Bloco de observação inválido.');
  if(d.texts!==undefined&&(!Array.isArray(d.texts)||!d.texts.every(n=>Number.isInteger(n.page)&&n.page>=0&&Number.isFinite(n.x)&&Number.isFinite(n.y)&&typeof n.value==='string'&&n.value.length<=300&&n.value.trim()&&wrap(n.value,300,15).length<=60)))throw Error();
  return d;
 }
@@ -619,7 +618,7 @@ function layout(s,i){
  const ref=isSE()?noteCode(s):notes.length?'('+letters(i).toLowerCase()+')':'';
  return {height,svg:`<g data-i="${i}" class="${i===selected?'active':''}"><rect class="hit" x="2" y="0" width="896" height="${height}" fill="white"/>`
    +(isSE()?boxRefs(s,189,21,202):text([String(i+1).padStart(2,'0')],14,22,13,true,'start')+sideArea('owner',i,6,28,139,height-30,text(owner,14,44,14,false,'start'),owner.length?'':'+ Responsável'))
-   +(isSE()?'':text([ref],399,21,13,true))+sideArea('remark',i,648,4,244,height-8,text(notes.length?[ref]:[],654,22,13,true,'start')+text(notes,654,44,14,false,'start'),notes.length?'':'+ Observação')
+   +(isSE()?'':text([ref],399,21,13,true))
    +path('M290 0V28',true)+at(28,`<g data-box="" data-tip="${s.type}">${svg}${actions(290,controlY,controlR,controlY)}</g>`)+path(`M290 ${28+bottom}V${height}`)+'</g>'};
 }
 function terminal(y,label,connector){
@@ -661,6 +660,7 @@ function draw(){
    ${path('M1 78H899M1 112H899M152 78V1289M640 78V1289')}
    ${isSE()?directory():''}
    ${looseTexts(j,pages.length)}
+   ${observationColumn(rows,j,pages.length,scale)}
    </svg></article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
  }).join('');
 }
@@ -945,7 +945,7 @@ function renderPage(p,j){
    return '<g transform="translate(0 '+(1280*(1-scale))+') scale(1 '+scale+')">'+entries.map(o=>sideArea(key==='remarks'?'remark':'owner',o.i,x-4,o.start,w+8,Math.max(25,o.lines.length*17+21),o.lines.length?text([isSE()?noteCode(p.nodes[o.i]):'('+letters(o.i).toLowerCase()+')'],x,o.start+12,12,true,'start')+text(o.lines,x,o.start+30,13,false,'start'):'',o.lines.length?'':key==='remarks'?'+ Observação':'+ Responsável')).join('')+'</g>';
  };
  const incoming=boxes.map(()=>new Set());
- return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map((e,k)=>'<g data-edge="'+k+'">'+route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão',incoming[e.b])+'</g>').join('')+p.nodes.map((n,i)=>symbol(n,i,j,incoming[i])).join('');
+ return (isSE()?'':side('person',12,128))+p.edges.map((e,k)=>'<g data-edge="'+k+'">'+route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão',incoming[e.b])+'</g>').join('')+p.nodes.map((n,i)=>symbol(n,i,j,incoming[i])).join('');
 }
 let pickingTag='';
 function cancelPick(){
@@ -1430,6 +1430,7 @@ el('newSheet').onclick=()=>{snapshot();sheet=doc.free.push(emptyPage())-1;pick=0
 el('dropSheet').onclick=()=>{
  if(!confirm('Excluir esta folha e seus blocos?'))return;
  snapshot();
+ if(doc.blocks)doc.blocks=doc.blocks.filter(n=>n.page!==sheet).map(n=>({...n,page:n.page>sheet?n.page-1:n.page}));
  if(doc.texts)doc.texts=doc.texts.filter(n=>n.page!==sheet).map(n=>({...n,page:n.page>sheet?n.page-1:n.page}));
  doc.free.splice(sheet,1);sheet=Math.max(0,sheet-1);pick=0;commitFree(true);
 };
@@ -1915,26 +1916,21 @@ function pinRoute(e,boxes){
 }
 function resetPins(e){delete e.fromPin;delete e.toPin;delete e.straight}
 function endDirect(){
- precise=null;el('directConfirm').hidden=true;canvas.classList.remove('precise');el('directBar').hidden=true;
- el('directBtn').setAttribute('aria-pressed','false');
+ precise=null;canvas.classList.remove('precise');el('directBar').hidden=true;
  canvas.querySelectorAll('.pinPreview').forEach(g=>g.remove());
 }
-function beginDirect(edge=null,j=sheet){
- if(!doc.free){if(!confirm('Para escolher os pontos, ativar o desenho livre? Você pode voltar com Desfazer.'))return;convert()}
+function beginDirect(edge,j){
  cancelPick();textMode(false);linking=false;el('link').textContent='Conectar';
  endDirect();
- precise={edge,j:edge?j:null,stage:edge?'pick':'source'};
- el('directBtn').setAttribute('aria-pressed','true');
+ const p=doc.free[j],pts=snapLines(p)[p.edges.indexOf(edge)];
+ if(!pts.length)return;
+ const nodes=[edge.a,edge.b],ends=[pts[0],pts.at(-1)];
+ const pins=[edge.fromPin,edge.toPin].map((pin,i)=>pin||pointOn(p.nodes[nodes[i]],...ends[i]));
+ precise={edge,j,nodes,ends,pins};
  canvas.classList.add('precise');el('directBar').hidden=false;
- el('directReset').hidden=!edge;el('directTag').hidden=true;
- el('directStyle').value=edge&&!edge.straight?'elbow':'straight';
- el('directHint').textContent=edge?'Mova a ponta azul ou verde para qualquer borda.':'Clique na borda de saída ou arraste até o destino.';
- if(edge){
-   const p=doc.free[j],pts=snapLines(p)[p.edges.indexOf(edge)];
-   precise.ends=[pts[0],pts.at(-1)];precise.nodes=[edge.a,edge.b];
-   precise.pins=[edge.fromPin,edge.toPin].map((pin,i)=>pin||pointOn(p.nodes[precise.nodes[i]],...precise.ends[i]));
-   previewDirect();
- }
+ el('directStyle').value=edge.straight?'straight':'elbow';
+ el('directHint').textContent='Mova a ponta azul ou verde para qualquer borda.';
+ previewDirect();
 }
 function previewDirect(hit){
  const w=precise;
@@ -1945,14 +1941,14 @@ function previewDirect(hit){
  const group=document.createElementNS(svg.namespaceURI,'g');
  group.setAttribute('class','pinPreview');
  const pts=w.ends?.slice()||[];
- if(hit)pts[w.stage==='source'?0:w.stage==='pick'?w.side:1]=hit.xy;
+ if(hit)pts[w.side]=hit.xy;
  let s='';
  if(pts.length===2){
    const [a,b]=pts;
    const same=a[0]===b[0]||a[1]===b[1];
    let line=pts;
    if(hit&&el('directStyle').value==='elbow'){
-     const ids=w.nodes.slice(),pins=w.pins.slice(),side=w.stage==='pick'?w.side:1;
+     const ids=w.nodes.slice(),pins=w.pins.slice(),side=w.side;
      ids[side]=hit.i;pins[side]=hit.pin;
      if(ids[0]!==ids[1])line=pinRoute({a:ids[0],b:ids[1],fromPin:pins[0],toPin:pins[1],port:pinSide(pins[0])},nodeBoxes(doc.free[w.j]));
    }else if(!hit&&w.edge)line=snapLines(doc.free[w.j])[doc.free[w.j].edges.indexOf(w.edge)];
@@ -1969,7 +1965,7 @@ function hitDirect(ev){
  if(w.j!=null&&w.j!==j)return;
  const {x,y}=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
  const p=doc.free[j];
- const other=w.stage==='pick'?1-w.side:0;
+ const other=1-w.side;
  let hit,best=Infinity;
  p.nodes.forEach((n,i)=>{
    const {r,h}=geometry(n);
@@ -1983,70 +1979,43 @@ function hitDirect(ev){
 function commitDirect(hit){
  const w=precise;
  if(!w||!hit)return;
- const p=doc.free[hit.j],side=w.stage==='pick'?w.side:1;
+ const p=doc.free[hit.j],side=w.side;
  if(w.nodes[1-side]===hit.i){el('directHint').textContent='Escolha outro símbolo na mesma folha.';return}
  const ids=w.nodes.slice(),pins=w.pins.slice();
  ids[side]=hit.i;pins[side]=hit.pin;
  const [a,b]=ids,decision=p.nodes[a].kind==='Decisão';
- let tag=w.edge?.tag??(decision?el('directTag').value:'');
- if(decision&&!tag)tag=p.edges.some(e=>e.a===a&&e.tag==='Sim')?'Não':'Sim';
- if(!w.edge&&decision&&!w.confirmed){
-   w.pending=hit;el('directConfirm').hidden=false;
-   el('directHint').textContent='Confira Sim ou Não e confirme a ligação.';
-   previewDirect(hit);return;
- }
+ const tag=w.edge.tag;
  const prev=p.edges.find(e=>e!==w.edge&&e.a===a&&(decision?e.tag.toLowerCase()===tag.toLowerCase():e.b===b&&e.tag===tag));
- if(prev&&w.edge){el('directHint').textContent='Essa saída já existe. Ajuste a seta original.';return}
- if(prev&&prev.b!==b&&!confirm('Trocar o destino de '+tag+'?'))return;
+ if(prev){el('directHint').textContent='Essa saída já existe. Ajuste a seta original.';return}
  snapshot();
- const edge=w.edge||prev||{};
+ const edge=w.edge;
  Object.assign(edge,{a,b,tag,port:pinSide(pins[0]),fromPin:pins[0],toPin:pins[1],straight:el('directStyle').value==='straight'});
- if(!w.edge&&!prev)p.edges.push(edge);
+
  sheet=hit.j;pick=a;endDirect();commitFree();
 }
 function directDown(ev){
  const w=precise,hit=hitDirect(ev);
  if(!hit){el('directHint').textContent='Aponte uma borda na mesma folha. Entre folhas, use o círculo A.';return}
- if(w.stage==='pick'){
-   const dist=w.ends.map(([x,y])=>Math.hypot(hit.xy[0]-x,hit.xy[1]-y));
-   w.side=dist[0]<dist[1]?0:1;
-   if(Math.min(...dist)>18){el('directHint').textContent='Comece na ponta azul ou verde.';return}
- }else if(w.stage==='source'){
-   w.j=hit.j;w.nodes=[hit.i];w.ends=[hit.xy];w.pins=[hit.pin];w.stage='end';
-   const p=doc.free[w.j];
-   const dec=p.nodes[hit.i].kind==='Decisão';
-   el('directTag').hidden=!dec;
-   if(dec){
-     const paths=snapLines(p);
-     const branches=p.edges.map((e,i)=>({e,start:paths[i][0]})).filter(({e,start})=>start&&e.a===hit.i&&['Sim','Não'].includes(e.tag));
-     const distance=({start})=>Math.hypot(hit.xy[0]-start[0],hit.xy[1]-start[1]);
-     branches.sort((a,b)=>distance(a)-distance(b));
-     el('directTag').value=branches.length>1||branches.length&&distance(branches[0])<10?branches[0].e.tag:branches[0]?.e.tag==='Sim'?'Não':'Sim';
-   }
-   el('directHint').textContent=dec?'Escolha Sim ou Não e clique no destino.':'Clique na chegada. Alt ignora o alinhamento.';
-   previewDirect();
- }else return commitDirect(hit);
+ const dist=w.ends.map(([x,y])=>Math.hypot(hit.xy[0]-x,hit.xy[1]-y));
+ w.side=dist[0]<dist[1]?0:1;
+ if(Math.min(...dist)>18){el('directHint').textContent='Comece na ponta azul ou verde.';return}
  w.pointer=ev.pointerId;w.x=ev.clientX;w.y=ev.clientY;
  canvas.setPointerCapture(ev.pointerId);
 }
-el('directBtn').onclick=()=>precise?endDirect():beginDirect();
 el('directCancel').onclick=endDirect;
-el('directConfirm').onclick=()=>{
- const w=precise;if(w?.pending){w.confirmed=true;commitDirect(w.pending);if(precise)w.confirmed=false}
-};
 el('directReset').onclick=()=>{
  if(!precise?.edge)return;
  snapshot();resetPins(precise.edge);delete precise.edge.port;endDirect();commitFree();
 };
 el('directStyle').onchange=()=>{
  const w=precise;
- if(w?.pending)return previewDirect(w.pending);
+
  if(!w?.edge)return;
- commitDirect({i:w.nodes[1],pin:w.pins[1],j:w.j});
+ w.side=1;commitDirect({i:w.nodes[1],pin:w.pins[1],j:w.j});
 };
 document.addEventListener('keydown',e=>{if(precise&&e.key==='Escape')endDirect()});
 document.addEventListener('pointerdown',e=>{
- if(precise&&!canvas.contains(e.target)&&!e.target.closest('#directBar,#directBtn'))endDirect();
+ if(precise&&!canvas.contains(e.target)&&!e.target.closest('#directBar'))endDirect();
 },true);
 canvas.addEventListener('pointerdown',ev=>{
  if(ev.button!==0||placing||wire||ev.target.closest('.inlineLabel,.headerEdit'))return;
@@ -2061,7 +2030,7 @@ canvas.addEventListener('pointerdown',ev=>{
 },true);
 canvas.addEventListener('pointermove',ev=>{
  const w=precise;
- if(!w||w.pending||w.stage==='pick'&&w.pointer==null)return;
+ if(!w||w.pointer==null)return;
  previewDirect(hitDirect(ev));
 },true);
 canvas.addEventListener('pointerup',ev=>{
@@ -2584,7 +2553,37 @@ el('brandFile').onchange=async e=>{
  }catch{alert('Selecione uma imagem PNG, JPG ou WebP válida de até 512 KB.')}
 };
 function sideArea(key,i,x,y,w,h,content,hint=''){
- return '<g class="sideField" data-field="'+key+'" data-index="'+i+'" role="button" tabindex="0" aria-label="'+(key==='remark'?'Editar observação':key==='role'?'Editar responsável':'Editar função')+' '+(i+1)+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="transparent"/>'+content+(hint?'<g class="paperControl">'+text([hint],x+5,y+18,12,false,'start')+'</g>':'')+'</g>';
+ return '<g class="sideField" data-field="'+key+'" data-index="'+i+'" role="button" tabindex="0" aria-label="'+(key==='block'?'Editar bloco de observação':key==='remark'?'Editar observação':key==='role'?'Editar responsável':'Editar função')+' '+(i+1)+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="transparent"/>'+content+(hint?'<g class="paperControl">'+text([hint],x+5,y+18,12,false,'start')+'</g>':'')+'</g>';
+}
+function observationColumn(rows,j,total,scale){
+ const entries=[];
+ let top=174;
+ const add=(item,i,y,show)=>{
+   if(!item&&!show)return;
+   const n=doc.free?rows.nodes[i]:doc.steps[i];
+   const ref=isSE()?noteCode(n):'('+letters(i).toLowerCase()+')';
+   entries.push({key:'remark',i,y,ref,lines:wrap(item,226,13)});
+ };
+ if(doc.free)rows.nodes.forEach((n,i)=>add(n.remarks,i,n.y-12,j===sheet&&i===pick));
+ else for(const row of rows){add(doc.steps[row.index].notes,row.index,top+4,row.index===selected);top+=row.height*scale}
+ (doc.blocks||[]).forEach((n,i)=>{
+   if(Math.min(n.page,total-1)===j)entries.push({key:'block',i,y:122,lines:wrap(n.value,210,13)});
+ });
+ entries.sort((a,b)=>a.y-b.y);
+ let cursor=122;
+ for(const e of entries){
+   e.h=e.lines.length*17+(e.key==='block'?14:24);
+   e.y=Math.max(cursor,e.y);cursor=e.y+e.h+6;
+ }
+ let limit=1280;
+ for(const e of [...entries].reverse()){e.y=Math.min(e.y,limit-e.h);limit=e.y-6}
+ const zoom=limit<116?1158/(1280-limit):1;
+ const button=(key,i,x,y,label,color,sign)=>'<g class="paperControl" role="button" tabindex="0" aria-label="'+label+'" data-field="'+key+'" data-index="'+i+'"><title>'+label+'</title><circle cx="'+x+'" cy="'+y+'" r="11" fill="'+color+'"/><path d="M'+(x-5)+' '+y+'h10'+(sign?'m-5 -5v10':'')+'" stroke="white" stroke-width="2" pointer-events="none"/></g>';
+ const plus=button('newBlock',j,880,95,'Adicionar bloco de observação na folha '+(j+1),'#08765e',true);
+ return plus+'<g transform="translate(0 '+(1280*(1-zoom))+') scale(1 '+zoom+')">'+entries.map(({key,i,y,h,ref,lines})=>{
+   if(key==='block')return sideArea(key,i,648,y,217,h,text(lines,654,y+19,13,false,'start'))+button('removeBlock',i,880,y+14,'Excluir bloco de observação '+(i+1),'#b82234',false);
+   return sideArea(key,i,648,y,242,h,lines.length?text([ref],654,y+12,12,true,'start')+text(lines,654,y+30,13,false,'start'):'',lines.length?'':'+ Observação');
+ }).join('')+'</g>';
 }
 function directory(){
  let y=121,body='';
@@ -2624,16 +2623,21 @@ function editSide(g){
    const row=canvas.children[j].querySelectorAll('[data-field="role"]');
    const field=row[row.length-1];field.scrollIntoView({block:'nearest'});return editSide(field);
  }
- const i=+g.dataset.index,k=g.dataset.field,role=k==='role',remark=k==='remark';
- const item=role?doc.sese.roles[i]:doc.free?doc.free[j].nodes[i]:doc.steps[i];
- const field=role?'name':remark?(doc.free?'remarks':'notes'):(doc.free?'person':'owner');
- const article=g.closest('article'),base=article.getBoundingClientRect(),r=g.querySelector('rect').getBoundingClientRect();
+ const k=g.dataset.field,creating=k==='newBlock',block=creating||k==='block';
+ const i=+g.dataset.index;
+ if(k==='removeBlock'){
+   snapshot();doc.blocks.splice(i,1);refresh(selected);return;
+ }
+ const role=k==='role',remark=block||k==='remark';
+ const item=creating?{page:j,value:''}:block?doc.blocks[i]:role?doc.sese.roles[i]:doc.free?doc.free[j].nodes[i]:doc.steps[i];
+ const field=block?'value':role?'name':remark?(doc.free?'remarks':'notes'):(doc.free?'person':'owner');
+ const article=g.closest('article'),base=article.getBoundingClientRect(),r=(creating?article.querySelector('[data-header=notesLabel]'):g.querySelector('rect')).getBoundingClientRect();
  const input=document.createElement(remark?'textarea':'input');
  input.className='sheetInput';input.maxLength=remark?520:100;input.value=item[field];
- input.setAttribute('aria-label',remark?'Observação na folha':'Responsável na folha');
+ input.setAttribute('aria-label',block?'Texto do bloco de observação':remark?'Observação na folha':'Responsável na folha');
  input.placeholder=remark?'Escreva a observação':'Nome ou função';
  const width=Math.max(r.width,remark?180:116);
- Object.assign(input.style,{left:Math.min(base.width-width-2,Math.max(0,r.left-base.left))+'px',width:width+'px',top:Math.min(base.height-(remark?104:40),r.top-base.top)+'px',height:remark?'100px':'36px'});
+ Object.assign(input.style,{left:Math.min(base.width-width-2,Math.max(0,r.left-base.left))+'px',width:width+'px',top:Math.min(base.height-(remark?104:40),(creating?r.bottom:r.top)-base.top)+'px',height:remark?'100px':'36px'});
  article.append(input);
  let cancel=false;
  input.onkeydown=e=>{
@@ -2645,6 +2649,15 @@ function editSide(g){
  };
  input.onblur=()=>{
    input.remove();if(cancel||input.value===item[field])return;
+   if(block){
+     if(!input.value.trim())return;
+     snapshot();item.value=input.value.trim();
+     if(creating)(doc.blocks??=[]).push(item);
+     refresh(selected);
+     const idx=doc.blocks.indexOf(item);
+     canvas.children[j]?.querySelector('[data-field="block"][data-index="'+idx+'"]')?.scrollIntoView({block:'nearest'});
+     return;
+   }
    snapshot();item[field]=input.value;
    if(!role){if(doc.free){sheet=j;pick=i}else selected=i}
    refresh(selected);
@@ -2746,7 +2759,7 @@ if(returnDemo){
 refresh();
 if(!demo&&!returnDemo)startMenu();
 </script>
-<script src="excel.js?v=4"></script>
+<script src="excel.js?v=5"></script>
 <script src="revisao.js?v=3"></script>
-<script src="assistente.js?v=fluxoana3"></script>
+<script src="assistente.js?v=fluxoana4"></script>
 </html>
