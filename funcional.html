@@ -1088,7 +1088,12 @@ function snapPlan(original,k,node,existing=-1){
  const n=p.nodes[id],a=p.nodes[e.a],b=p.nodes[e.b];
  if(existing>=0){
    const outs=p.edges.filter(t=>t.a===id);
-   if(outs.length>1||outs.some(t=>t.tag||t.b!==e.b))return null;
+   if(outs.length>1||outs.some(t=>t.tag))return null;
+   if(outs.length&&outs[0].b!==e.b){
+     const ins=p.edges.filter(t=>t.b===id);
+     if(ins.length!==1||ins[0].a===outs[0].b)return null;
+     ins[0].b=outs[0].b;
+   }
    p.edges=p.edges.filter(t=>t.a!==id&&!(t.a===e.a&&t.b===id&&!t.tag));
  }
  const upper=a.y<=b.y?a:b,lower=upper===a?b:a;
@@ -1995,6 +2000,7 @@ canvas.onpointermove=e=>{
  const svg=canvas.querySelector('svg[data-page="'+sheet+'"]');
  const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
  const k=nearEdge(drag.original,drag.lines,pt.x,pt.y,pick);
+ drag.blocked=k>=0;
  drag.snap=k>=0?snapPlan(drag.original,k,n,pick):null;
  if(drag.snap)Object.assign(n,{x:drag.snap.node.x,y:drag.snap.node.y});
  else alignNear(n,pageNow().nodes);
@@ -2022,6 +2028,7 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
    if(finished.moved){
      if(e.type!=='pointerup')doc.free[sheet]=finished.original;
      else if(finished.snap)doc.free[sheet]=finished.snap.page;
+     else if(finished.blocked)doc.free[sheet]=finished.original;
      else joinEnd(finished);
      commitFree();
    }else persist();
@@ -2194,6 +2201,7 @@ function reviewFunctional(){
      const item=doc.free?m:typeof automatic==='number'?doc.steps[automatic]:null;
      const n={id,page,i,automatic,label,name:'Folha '+(page+1)+' · '+letters(i)+' · '+(label||symbols[m.kind]),binary:m.kind==='Decisão',action:isBox(m),
        start:terminal&&(out||!inc),end:terminal&&!out&&inc};
+     n.support=['Arquivo lateral','Banco de dados','Dados armazenados','Nota','Display','Documento'].includes(m.kind)&&!out;
      if(doc.free){
        const {r,h}=geometry(m);
        n.rect={page,l:m.x-r,r:m.x+r,t:m.y-h/2,b:m.y+h/2};
@@ -2217,7 +2225,10 @@ function reviewFunctional(){
  for(const [key,group] of connectors){
    const from=group.filter(g=>g.inc&&!g.out),to=group.filter(g=>g.out&&!g.inc);
    if(from.length===1&&to.length===1)links.push({a:from[0].id,b:to[0].id,tag:'Continuar em '+key});
-   else if(from.length||to.length)notes.push({n:group[0].n,text:'Confira o par de conectores '+key+'. Use a mesma referência na saída e na continuação.'});
+   else if(from.length||to.length){
+     for(const g of group)g.n.openConnector=true;
+     notes.push({n:group[0].n,text:'Confira o par de conectores '+key+'. Use a mesma referência na saída e na continuação.'});
+   }
  }
  openProcessReview({nodes,links,notes,locate(n){
    if(doc.free){sheet=n.page;pick=n.i;syncFree();draw();canvas.querySelector('.chosen')?.scrollIntoView({block:'center'})}
@@ -2226,6 +2237,12 @@ function reviewFunctional(){
  }});
 }
 el('reviewFlow').onclick=reviewFunctional;
+window.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,[contenteditable]')||drag||paletteDrag||wire)return;
+ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){
+   e.preventDefault();el('undo').click();
+ }
+});
 
 if(demo)doc=sample();
 if(!sandboxDemo)try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
@@ -2239,5 +2256,5 @@ if(returnDemo){
 refresh();
 if(!demo&&!returnDemo)startMenu();
 </script>
-<script src="revisao.js?v=1"></script>
+<script src="revisao.js?v=2"></script>
 </html>
