@@ -255,6 +255,16 @@ label[hidden],#connectExisting[hidden]{display:none}
 #save,#visioOut,#continuePage{background:#155878;color:white;border-color:#155878}
 #save{border-radius:6px 0 0 6px}
 #copyFile{border-radius:0 6px 6px 0;color:#155878;padding:4px 8px;font-size:18px}
+#removePage,#dropSheet,.removeHere{color:#ad202b;border-color:#e4a9ad;background:white}
+#removePage:hover,#dropSheet:hover,.removeHere:hover{background:#fff0f1}
+#confirmRemove{background:#b92231;color:white;border-color:#b92231}
+#removeDialog select{width:100%}
+@media screen{
+ article.canRemove{margin-top:48px;scroll-margin-top:48px}
+ article.canRemove+article{margin-top:62px}
+ .removeHere{position:absolute;right:0;top:-40px;padding:6px 10px;font-size:12px}
+}
+@media print{.removeHere{display:none!important}}
 #newSheet{color:#125a46;border-color:#82bfae}
 #visioDialog,#pageDialog,#textDialog{width:min(430px,94vw);padding:22px}
 #visioDialog p,#pageDialog p{font-size:14px;line-height:1.5}
@@ -266,6 +276,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <nav>
 <button id="blank" aria-haspopup="dialog">+ Nova página</button>
 <button id="newSheet" title="Adicionar uma folha ao documento atual">Continuar fluxo</button>
+<button id="removePage" aria-haspopup="dialog" hidden>Excluir página</button>
 <button id="undo" disabled>Desfazer</button>
 <button id="openFile">Abrir</button><input type="file" hidden style="display:none" id="upload" accept=".json">
 <button class="excelBtn" id="excelOut">Exportar Excel</button><button class="excelBtn" id="excelIn">Importar Excel</button><input type="file" id="xlsxFile" hidden style="display:none" accept=".xlsx">
@@ -318,6 +329,13 @@ label[hidden],#connectExisting[hidden]{display:none}
 <p>Na importação de outros desenhos, confira as posições e as setas. Grupos, imagens, temas e símbolos personalizados podem ser simplificados ou omitidos. Guarde o original.</p>
 <form method="dialog"><button>Fechar</button></form></dialog>
 <input type="file" id="visioFile" hidden style="display:none" accept=".vsdx">
+<dialog id="removeDialog" aria-labelledby="removeTitle">
+<h2 id="removeTitle">Excluir página</h2>
+<label>Qual página deseja excluir?<select id="removeIndex"></select></label>
+<p id="removeSummary" aria-live="polite"></p>
+<p>O conteúdo da página será excluído e as demais serão renumeradas. Você pode usar Desfazer para recuperar a página.</p>
+<div class="row"><button id="cancelRemove" autofocus>Cancelar</button><button id="confirmRemove">Excluir</button></div>
+</dialog>
 <dialog id="pageDialog" aria-labelledby="pageTitle">
 <h2 id="pageTitle">Adicionar página</h2>
 <p id="pageInfo"></p><p id="pageTip"></p>
@@ -735,6 +753,8 @@ function paginate(){
 function draw(){
  if(precise)endDirect();
  const pages=doc.free||paginate();
+ const canRemove=!!doc.free&&pages.length>1;
+ el('removePage').hidden=!canRemove;
  el('count').textContent=pages.length+' × A4';
  document.title=(doc.title||'Fluxograma funcional')+' | UniMap';
  el('preview').innerHTML=pages.map((rows,j)=>{
@@ -742,7 +762,7 @@ function draw(){
    let y=0,body='';
    if(!doc.free)for(const r of rows){body+=at(y,r.svg);y+=r.height}
    const end=174+y*scale,more=j<pages.length-1;
-   return `<article class="${isSE()?'sesePage':''}"><svg xmlns:xlink="http://www.w3.org/1999/xlink" data-page="${j}" viewBox="${isSE()?'0 -78 900 1368':'0 0 900 1290'}" xmlns="http://www.w3.org/2000/svg">
+   return `<article class="${isSE()?'sesePage':''} ${canRemove?'canRemove':''}"><svg xmlns:xlink="http://www.w3.org/1999/xlink" data-page="${j}" viewBox="${isSE()?'0 -78 900 1368':'0 0 900 1290'}" xmlns="http://www.w3.org/2000/svg">
    <defs><marker id="tip${j}" markerWidth="7" markerHeight="7" refX="6.9" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#283745"/></marker></defs>
    ${isSE()?seHeader(j,pages.length):regularHeader(j,pages.length)}
    <rect x="2" y="78" width="896" height="34" fill="#edf0f4"/>
@@ -755,10 +775,12 @@ function draw(){
    ${isSE()?directory():''}
    ${observationColumn(rows,j,pages.length,scale)}
    ${looseTexts(j,pages.length)}
-   </svg></article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
+   </svg>${canRemove?`<button class="removeHere" data-remove-page="${j}" aria-haspopup="dialog">Excluir página ${j+1}</button>`:''}</article>`.replaceAll('url(#tip)', 'url(#tip'+j+')');
  }).join('');
 }
 el('preview').onclick=e=>{
+ const remove=e.target.closest('[data-remove-page]');
+ if(remove)return askRemovePage(Number(remove.dataset.removePage));
  if(precise||e.target.closest('.sheetInput,[data-field],[data-minus],[data-addrole]')||canvas.querySelector('.inlineLabel,.sheetInput'))return;
  const answer=e.target.closest('[data-swap]');
  if(answer){swapAnswers(answer);return}
@@ -1583,12 +1605,40 @@ function addPage(){
  dialog.showModal();
 }
 el('newSheet').onclick=addPage;
-el('dropSheet').onclick=()=>{
- if(!confirm('Excluir esta folha e seus blocos?'))return;
- snapshot();
- if(doc.blocks)doc.blocks=doc.blocks.filter(n=>n.page!==sheet).map(n=>({...n,page:n.page>sheet?n.page-1:n.page}));
- if(doc.texts)doc.texts=doc.texts.filter(n=>n.page!==sheet).map(n=>({...n,page:n.page>sheet?n.page-1:n.page}));
- doc.free.splice(sheet,1);sheet=Math.max(0,sheet-1);pick=0;commitFree(true);
+function askRemovePage(index){
+ const pages=doc.free;
+ if(!pages||pages.length<2||!pages[index])return;
+ const dialog=el('removeDialog'),list=el('removeIndex');
+ list.replaceChildren(...pages.map((p,i)=>new Option('Página '+(i+1)+' de '+pages.length,i)));
+ list.value=String(index);
+ function describe(){
+   const i=Number(list.value),page=pages[i];
+   const count=key=>doc[key]?.filter(n=>n.page===i).length||0;
+   const connectors=page.nodes.filter(n=>n.kind==='Conector').map(n=>n.label.trim()).filter(Boolean);
+   el('removeSummary').textContent='Símbolos: '+page.nodes.length+' · Setas: '+page.edges.length+' · Blocos de observação: '+count('blocks')+' · Textos auxiliares: '+count('texts')+
+     (connectors.length?' Confira os conectores nas outras páginas ('+connectors.join(', ')+').':'');
+   el('confirmRemove').textContent='Excluir página '+(i+1);
+ }
+ list.onchange=describe;describe();
+ el('confirmRemove').onclick=()=>{
+   const i=Number(list.value);
+   if(doc.free!==pages||pages.length<2||!pages[i])return;
+   dialog.close();textMode(false);endDirect();clearWire();snapshot();
+   for(const key of ['blocks','texts']){
+     if(doc[key])doc[key]=doc[key].filter(n=>n.page!==i).map(n=>({...n,page:n.page>i?n.page-1:n.page}));
+   }
+   pages.splice(i,1);
+   sheet=Math.min(i,pages.length-1);pick=0;commitFree();
+   canvas.children[sheet].scrollIntoView({block:'start'});
+ };
+ dialog.showModal();
+}
+el('cancelRemove').onclick=()=>el('removeDialog').close();
+el('dropSheet').onclick=()=>askRemovePage(sheet);
+el('removePage').onclick=()=>{
+ const center=canvas.getBoundingClientRect().top+canvas.clientHeight/2;
+ const index=Array.from(canvas.children).findIndex(p=>p.getBoundingClientRect().bottom>=center);
+ askRemovePage(index<0?doc.free.length-1:index);
 };
 el('erase').onclick=()=>{
  snapshot();const p=pageNow();
@@ -2200,7 +2250,7 @@ document.addEventListener('pointerdown',e=>{
  if(precise&&!canvas.contains(e.target)&&!e.target.closest('#directBar'))endDirect();
 },true);
 canvas.addEventListener('pointerdown',ev=>{
- if(ev.button!==0||placing||wire||ev.target.closest('.inlineLabel,.headerEdit'))return;
+ if(ev.button!==0||placing||wire||ev.target.closest('.inlineLabel,.headerEdit,.removeHere'))return;
  const line=ev.target.closest('[data-edge]');
  if(!precise&&(!line||ev.target.closest('[data-swap]')||linking||pickingTag))return;
  ev.preventDefault();ev.stopImmediatePropagation();
@@ -3126,5 +3176,5 @@ if(!demo&&!returnDemo)startMenu();
 <script src="excel.js?v=9"></script>
 <script src="visio.js?v=1"></script>
 <script src="revisao.js?v=3"></script>
-<script src="assistente.js?v=fluxoana9"></script>
+<script src="assistente.js?v=fluxoana10"></script>
 </html>
