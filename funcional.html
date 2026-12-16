@@ -58,6 +58,12 @@ g.active .hit,g[data-i]:hover .hit{fill:white}
 .symbols{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .symbols button{display:flex;align-items:center;gap:6px;text-align:left;padding:6px;font-size:12px;line-height:1.2;min-height:42px}
 .symbols svg{width:35px;flex:none}
+aside .symbols>button[data-tip]{cursor:grab;touch-action:none;user-select:none}
+.draggingSymbol,.draggingSymbol *{cursor:grabbing!important;user-select:none}
+.palettePreview{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%);height:auto;opacity:.92;filter:drop-shadow(0 3px 4px #21374833)}
+.palettePreview.allowed{outline:2px dashed #087957;background:#e1fff3}
+.palettePreview.blocked{outline:2px dashed #b91c1c;background:#fee2e2;opacity:.65}
+@media print{.palettePreview{display:none}}
 .symbols svg path,.symbols svg rect,.symbols svg ellipse{stroke-width:3}
 .symbols button[aria-pressed=true]{background:#e9f3ff;border-color:#1472cc}
 details{margin:6px 0 12px}
@@ -237,7 +243,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <hr>
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
-<p>Selecione um bloco e clique no símbolo desejado para substituí-lo. Arraste o + até outra caixa para conectar ou solte no espaço livre para inserir. Clique no + para escolher o símbolo primeiro. Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste para mover. Para ligar dois blocos, selecione a origem, clique em Conectar e toque no destino.</p>
+<p><strong>Arraste um símbolo para a folha</strong> para criar um bloco. Clique para trocar o símbolo selecionado. Arraste o + para conectar caixas. Dê dois cliques para editar o texto.</p>
 <div class="row"><h2 id="paletteTitle">Inserir símbolo</h2><button id="standalone">+ Avulso</button></div><div id="palette" class="symbols">
 <div id="freeDecision" class="decisionBox" hidden>
 <label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
@@ -267,7 +273,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <button id="erase">Excluir bloco</button>
 </div>
 </div>
-<div id="automatic"><h2>Etapas do fluxo</h2><p>Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste o + para conectar ou inserir no desenho livre. O + lateral ativa o desenho livre. Use Desfazer para voltar.</p>
+<div id="automatic"><h2>Etapas do fluxo</h2><p>Clique em Sim ou Não na seta para inverter as respostas. Dê dois cliques no símbolo para escrever. Arraste o + para conectar ou inserir no desenho livre. Arraste um símbolo da lista para posicioná-lo no desenho livre. Use Desfazer para voltar.</p>
 <select id="steps" aria-label="Selecionar etapa"></select>
 <div class="row" style="margin:10px 0">
 <button id="up" title="Mover para cima">↑ Subir</button><button id="down" title="Mover para baixo">↓ Descer</button><button id="remove">Excluir</button>
@@ -650,10 +656,16 @@ function validFree(pages){
  [n.x,n.y,n.w].every(Number.isFinite)&&n.w>=84&&n.w<=274&&(n.equalHeight===undefined||(Number.isFinite(n.equalHeight)&&n.equalHeight>=0&&n.equalHeight<=1200)))&&
  p.edges.every(e=>Number.isInteger(e.a)&&Number.isInteger(e.b)&&p.nodes[e.a]&&p.nodes[e.b]&&str(e.tag,16)&&(e.port===undefined||['up','down','left','right'].includes(e.port))));
 }
-function convert(branchKey,branchIndex,locations){
+function convert(branchKey,branchIndex,locations=new Map()){
  snapshot();
+ doc.free=freePages(locations);
+ const pos=locations.get(selected+'/'+branchKey+'/'+branchIndex)||locations.get(selected);
+ if(pos){sheet=pos.sheet;pick=pos.index}
+ refresh();
+}
+function freePages(locations){
  const pages=paginate();
- doc.free=pages.map((rows,j)=>{
+ return pages.map((rows,j)=>{
    const p=emptyPage();
    const add=(...args)=>p.nodes.push(freeNode(...args))-1;
    const wire=(a,b,tag='')=>p.edges.push({a,b,tag});
@@ -666,7 +678,6 @@ function convert(branchKey,branchIndex,locations){
      if(s.roleIds)p.nodes[id].roleIds=[...s.roleIds];
      if(s.noteRef)p.nodes[id].noteRef=s.noteRef;
      if(s.boxRef)p.nodes[id].boxRef=s.boxRef;
-     if(row.index===selected){sheet=j;pick=id}
      const h=geometry(p.nodes[id]).h;
      p.nodes[id].y+=h/2;
      for(const [a,t] of ends)wire(a,id,t);
@@ -679,7 +690,6 @@ function convert(branchKey,branchIndex,locations){
          for(const label of value.split('\n').map(v=>v.trim()).filter(Boolean)){
            const b=add('Atividade',label,x,0,188);
            if(locations)locations.set(row.index+'/'+(tag==='Sim'?'yes':'no')+'/'+line++,{sheet:j,index:b});
-           if(row.index===selected&&branchKey===(tag==='Sim'?'yes':'no')&&branchIndex--===0)pick=b;
            const bh=geometry(p.nodes[b]).h;
            p.nodes[b].y=top+30+bh/2;
            top+=30+bh;
@@ -696,7 +706,6 @@ function convert(branchKey,branchIndex,locations){
    if(y>1220)for(const n of p.nodes)n.y=145+(n.y-145)*1075/(y-145);
    return p;
  });
- refresh();
 }
 function geometry(n){
  const w=n.w,k=n.kind;
@@ -892,7 +901,7 @@ function syncFree(){
  el('pick').value=pick;
  el('settings').hidden=!n;
  updateGuide(n?.kind);
- el('paletteTitle').textContent=n?'Trocar símbolo':'Inserir símbolo';
+ el('paletteTitle').textContent=n?'Símbolos':'Inserir símbolo';
  el('standalone').hidden=!n;
  for(const b of el('palette').querySelectorAll(':scope > button[data-tip]'))
    b.setAttribute('aria-pressed',String(b.dataset.tip===n?.kind));
@@ -1046,6 +1055,95 @@ for(const [id,k] of Object.entries(props)){
    el('pick').options[pick].text=letters(pick)+'. '+(n.label||symbols[n.kind]);draw();persist();
  };
 }
+// Arrastar da paleta cria um bloco independente. Um clique continua editando a seleção.
+let paletteDrag=null;
+function attachPaletteDrag(button,kind){
+ let suppressClick=false;
+ button.addEventListener('click',e=>{
+   if(suppressClick&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+   suppressClick=false;
+ },true);
+ button.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary||paletteDrag)return;
+   suppressClick=false;
+   button.setPointerCapture(e.pointerId);
+   paletteDrag={button,kind,id:e.pointerId,x:e.clientX,y:e.clientY};
+ };
+ button.onpointermove=e=>{
+   const d=paletteDrag;
+   if(!d||d.id!==e.pointerId)return;
+   if(!d.preview){
+     if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
+     suppressClick=true;
+     d.pages=doc.free||freePages();
+     d.node=freeNode(kind,'',0,0,kind==='Conector'?84:kind==='Início / Fim'?126:164);
+     const {r,h}=geometry(d.node);
+     d.preview=document.createElementNS('http://www.w3.org/2000/svg','svg');
+     d.preview.classList.add('palettePreview');
+     d.preview.setAttribute('viewBox',[-r-3,-h/2-3,2*r+6,h+6].join(' '));
+     d.preview.innerHTML=glyph(d.node);
+     document.body.append(d.preview);
+     document.body.classList.add('draggingSymbol');
+   }
+   d.x=e.clientX;d.y=e.clientY;
+   locatePaletteDrop(d);
+ };
+ button.onpointerup=e=>{
+   const d=paletteDrag;
+   if(!d||d.id!==e.pointerId)return;
+   if(d.preview){d.x=e.clientX;d.y=e.clientY;locatePaletteDrop(d)}
+   cancelPaletteDrag();
+   if(!d.valid)return;
+   snapshot();
+   doc.free=d.pages;
+   sheet=d.sheet;
+   pick=pageNow().nodes.push(d.node)-1;
+   refresh();
+ };
+ button.onpointercancel=button.onlostpointercapture=e=>{
+   if(paletteDrag?.id===e.pointerId)cancelPaletteDrag();
+ };
+}
+function locatePaletteDrop(d){
+ const {x,y,preview,node}=d;
+ const svg=document.elementFromPoint(x,y)?.closest('svg[data-page]');
+ const matrix=svg?.getScreenCTM();
+ let screen={x,y};
+ d.valid=false;
+ if(matrix){
+   const pt=new DOMPoint(x,y).matrixTransform(matrix.inverse());
+   d.sheet=Number(svg.dataset.page);
+   node.x=Math.round(pt.x);node.y=Math.round(pt.y);
+   bound(node);
+   screen=new DOMPoint(node.x,node.y).matrixTransform(matrix);
+   d.valid=pt.x>=152&&pt.x<=640&&pt.y>=112&&pt.y<=1289&&!d.pages[d.sheet].nodes.some(m=>collides(node,m));
+ }
+ preview.style.width=preview.viewBox.baseVal.width*(matrix?.a||0.72)+'px';
+ preview.style.left=screen.x+'px';preview.style.top=screen.y+'px';
+ preview.classList.toggle('blocked',!!svg&&!d.valid);
+ preview.classList.toggle('allowed',d.valid);
+ // Permite alcançar o restante da folha sem interromper o gesto.
+ const box=canvas.getBoundingClientRect();
+ if(x<box.left||x>box.right||y<box.top||y>box.bottom)return;
+ const speed=(v,min,max)=>v<min+28?-9:v>max-28?9:0;
+ const dx=speed(x,box.left,box.right),dy=speed(y,box.top,box.bottom);
+ if((dx||dy)&&!d.frame)d.frame=requestAnimationFrame(()=>{
+   d.frame=0;
+   const sx=canvas.scrollLeft,sy=canvas.scrollTop;
+   canvas.scrollBy(dx,dy);
+   if(sx!==canvas.scrollLeft||sy!==canvas.scrollTop)locatePaletteDrop(d);
+ });
+}
+function cancelPaletteDrag(){
+ if(!paletteDrag)return;
+ cancelAnimationFrame(paletteDrag.frame);
+ paletteDrag.preview?.remove();
+ paletteDrag=null;
+ document.body.classList.remove('draggingSymbol');
+}
+window.addEventListener('blur',cancelPaletteDrag);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cancelPaletteDrag()});
+
 const symbolButtons=[];
 function markSymbol(kind){
  updateGuide(kind);
@@ -1056,6 +1154,7 @@ for(const kind of kinds){
    const button=document.createElement('button');
    button.innerHTML=`<svg viewBox="-54 -34 108 68" aria-hidden="true">${glyph({kind},true)}</svg>${symbols[kind]}`;
    button.setAttribute('data-tip',kind);
+   attachPaletteDrag(button,kind);
    if(automatic){
      symbolButtons.push([kind,button]);
      button.onclick=()=>{el('type').value=kind;el('type').dispatchEvent(new Event('input'))};
