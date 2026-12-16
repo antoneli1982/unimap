@@ -104,10 +104,10 @@ function tables(d){
    const nodes=[],edges=[];
    d.free.forEach((p,j)=>{
      p.nodes.forEach((m,i)=>nodes.push([j+1,letters(i),symbols[m.kind],m.label,m.person,m.remarks,...refs(m),m.x,m.y,m.w,m.equalHeight,ports[m.yesPort],ports[m.noPort]]));
-     p.edges.forEach(e=>edges.push([j+1,letters(e.a),letters(e.b),e.tag,ports[e.port]]));
+     p.edges.forEach(e=>edges.push([j+1,letters(e.a),letters(e.b),e.tag,ports[e.port],...(e.fromPin?[...e.fromPin,...e.toPin,e.straight?'Reto':'Cotovelo']:['','','','',''])]));
    });
    add('Atividades',[10,9,23,42,23,54,18,19,19,10,10,12,12,15,15],['Folha','ID','Símbolo','Atividade','Responsável','Observações','IDs das funções','Ref. caixa','Ref. observação','X','Y','Largura','Altura','Lado Sim','Lado Não'],nodes);
-   add('Ligações',[12,18,18,28,20],['Folha','Origem','Destino','Resposta','Lado'],edges);
+   add('Ligações',[12,18,18,28,20,15,15,15,15,18],['Folha','Origem','Destino','Resposta','Lado','Saída X','Saída Y','Chegada X','Chegada Y','Traçado'],edges);
  }else{
    add('Etapas',[42,23,24,50,33,33,16,15,18,18,20],['Atividade','Símbolo','Responsável','Observações','Sim','Não','Nova folha','Invertido','IDs das funções','Ref. caixa','Ref. observação'],d.steps.map(s=>[s.name,symbols[s.type],s.owner,s.notes,s.yes,s.no,yn(s.page),yn(s.flipped),...refs(s)]));
  }
@@ -169,7 +169,7 @@ function figure(d,p,j,total,offset){
      const geom=straight?'<a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>':
        '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="'+cx+'" h="'+cy+'" fill="none">'+pts.map(([u,v],k)=>'<a:'+(k?'lnTo':'moveTo')+'><a:pt x="'+emu(u-x)+'" y="'+emu(v-y)+'"/></a:'+(k?'lnTo':'moveTo')+'>').join('')+'</a:path></a:pathLst></a:custGeom>';
      if(!straight)return '<xdr:sp><xdr:nvSpPr><xdr:cNvPr id="'+id+'" name="Seta '+letters(e.a)+' para '+letters(e.b)+' · '+(i+1)+'"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr>'+xf+geom+'<a:noFill/><a:ln w="13335">'+fill(ink)+'<a:tailEnd type="triangle" w="med" len="med"/></a:ln></xdr:spPr></xdr:sp>';
-     return '<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id="'+id+'" name="Seta '+letters(e.a)+' para '+letters(e.b)+' · '+(i+1)+'"/><xdr:cNvCxnSpPr><a:stCxn id="'+(e.a+2)+'" idx="'+a+'"/><a:endCxn id="'+(e.b+2)+'" idx="'+b+'"/></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr>'+(straight?xf.replace('<a:xfrm>','<a:xfrm'+flip+'>'):xf)+geom+'<a:ln w="13335">'+fill(ink)+'<a:tailEnd type="triangle" w="med" len="med"/></a:ln></xdr:spPr></xdr:cxnSp>';
+     return '<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id="'+id+'" name="Seta '+letters(e.a)+' para '+letters(e.b)+' · '+(i+1)+'"/><xdr:cNvCxnSpPr>'+(e.fromPin?'':'<a:stCxn id="'+(e.a+2)+'" idx="'+a+'"/><a:endCxn id="'+(e.b+2)+'" idx="'+b+'"/>')+'</xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr>'+(straight?xf.replace('<a:xfrm>','<a:xfrm'+flip+'>'):xf)+geom+'<a:ln w="13335">'+fill(ink)+'<a:tailEnd type="triangle" w="med" len="med"/></a:ln></xdr:spPr></xdr:cxnSp>';
    });
    if(e.tag){
      const [sx,sy]=first,[ux,uy]=pts[1],tw=Math.max(32,e.tag.length*7+6);
@@ -400,6 +400,11 @@ function importTables(book,title){
      check(a!==undefined&&b!==undefined&&a!==b,place+' · confira a ligação '+get('Origem')+' → '+get('Destino')+' na folha '+(j+1)+'.');
      const edge={a,b,tag:get('Resposta',16)};
      if(get('Lado'))edge.port=side(get('Lado'),place);
+     if(get('Traçado')){
+       check(['reto','cotovelo'].includes(norm(get('Traçado'))),place+' · use Reto ou Cotovelo.');
+       const points=['Saída X','Saída Y','Chegada X','Chegada Y'].map(k=>num(get(k),place+' · '+k,-1.1,1.1));
+       edge.fromPin=points.slice(0,2);edge.toPin=points.slice(2);edge.straight=norm(get('Traçado'))==='reto';
+     }
      d.free[j].edges.push(edge);
    }
    check(!d.texts.some(t=>t.page>=pages),'Confira as folhas na aba Textos.');

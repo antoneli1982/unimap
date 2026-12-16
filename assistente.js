@@ -25,13 +25,13 @@ Como escrever fora da caixa?|texto livre avulso editar escrever digitar duplo cl
 #F|Fluxograma funcional|Decisões e caminhos de retorno|Faça uma pergunta objetiva. Confira o caminho de cada resposta até uma tarefa identificável e dê uma saída ao ciclo de correção.
 Como configurar Sim e Não?|decisão sim não inverter escolher lado saída destino pergunta ramo|No desenho livre, selecione a decisão. Defina o lado e o destino de Sim e de Não no painel. Use Criar para uma nova etapa ou escolha um bloco existente. Clique no texto Sim ou Não da seta para inverter as respostas.|Para “Quantidade confere?”, ligue Sim a “Registrar entrada” e Não a “Recontar”. Depois de inverter, leia as duas frases completas.
 Como voltar à caixa de cima?|voltar retorno acima caixa de cima loop ciclo retrabalho voltar etapa anterior|No desenho livre, selecione a etapa de correção e use Voltar para. Outra opção é arrastar o + lateral até a caixa anterior na mesma folha. No BPMN, use Fluxo de sequência até a tarefa que será repetida.|Depois de corrigir a identificação, volte a “Conferir etiqueta”. Preveja o que fazer se o erro persistir.
-Como conectar manualmente?|conectar ligar puxar seta manual ligação existente destino lateral remover seta|Arraste o + da origem até a caixa de destino e solte. Pelo clique no +, também é possível escolher o destino e clicar em Conectar. Para remover uma ligação no desenho livre, selecione a origem e procure o × junto ao destino.|Na saída Não, aponte para a caixa “Recontar” que já existe. Evite criar uma segunda cópia da mesma atividade.
+Como conectar manualmente?|conectar ligar puxar seta manual ligação existente destino lateral remover seta|Use o + para ligar a outra caixa ou adicionar um símbolo. Para controlar o ponto exato de cada ponta, escolha Conector direto e clique nas duas bordas da mesma folha.|Para voltar à conferência, ligue a borda lateral da decisão à lateral da caixa anterior. Escolha Não e confirme.
 Como preencher ramos automáticos?|automático caminhos ações ramo linha sim não em branco|Na etapa de decisão automática, digite uma ação por linha no caminho desejado. Deixe o caminho vazio se a resposta deve seguir diretamente à próxima etapa. Para rotas livres, use Escolher lados e destinos no desenho livre.|Em “Falta embalagem?”, escreva “Solicitar reposição” no Sim. A outra resposta pode seguir diretamente para a preparação.
 #F|Procedimento SESÉ|Cabeçalho e responsabilidades|O cabeçalho identifica o documento. A coluna esquerda relaciona as funções e a direita detalha critérios ou instruções.
 Como editar o cabeçalho?|cabeçalho sesé procedimento revisão código título logo logotipo seção folha numeração|Ative Modelo SESÉ. Clique diretamente nos campos da folha e use Tab para avançar. Confira título, código, revisão, procedimento e seção. Clique na imagem do cabeçalho para trocar a marca do documento.|Se usar a paginação personalizada, preserve {n} e {total} para mostrar a folha atual e o total. Verifique também a segunda página.
-Como atribuir responsáveis?|responsável função adicionar responsável pessoa cargo executor quem atribuir|Use + Responsável e informe a função. Selecione a atividade e marque quem participa. Em uma tarefa compartilhada, indique na observação quem executa e quem confere.|Cadastre 1 para Encarregado e 2 para Conferente. Em “Contar volumes”, marque o Conferente. Evite atribuir todas as funções a todas as caixas.
+Como atribuir responsáveis?|responsável função adicionar responsável pessoa cargo executor quem atribuir|Selecione a atividade. Na coluna Responsável do modelo SESÉ, marque as funções ou use + Responsável e digite o nome. A nova função já fica vinculada. Clique no nome para editar.|Em “Contar volumes”, marque Conferente. Para retirar a função apenas dessa caixa, desmarque a opção.
 Como editar referências?|referência número letra romano código caixa esquerda direita observação editar numeração|Escolha o estilo dos responsáveis e das observações. A referência da esquerda identifica a função. A da direita relaciona a caixa à observação. Deixe em branco para a sequência automática ou informe um código manual.|Use (2) para Conferente e (b) para o critério de contagem. Ao usar algarismos romanos, confira se as referências manuais continuam únicas.
-Como escrever uma observação?|observações instrução critério detalhes notas evidência coluna|Selecione a etapa e descreva em Observações o critério, a fonte e o registro esperado. Confira a referência na caixa. Use uma nova tarefa se a instrução contém uma ação com outro responsável.|Em “Comparar volumes”, escreva “Conferir o total físico com o campo Volumes da nota e registrar a diferença no controle de recebimento”.
+Como escrever uma observação?|observações instrução critério detalhes notas evidência coluna|Clique no texto na coluna Observações. Se estiver vazio, selecione a caixa e clique em + Observação. Enter salva, Shift + Enter quebra a linha e Esc cancela a edição.|Na conferência, escreva “Comparar o total físico com a nota e registrar a diferença no controle de recebimento”.
 #F|Símbolos funcionais|Limites, ação e escolha|Na paleta, clique em Exemplo e alterne entre Transbordo e Recebimento. O símbolo em verde é o foco da situação.
 Começo / Fim|início fim começo terminal oval terminar evento|Use a cápsula para marcar o limite do processo. Nomeie o fato que autoriza começar e o resultado que permite encerrar. Para continuar em outra folha, use um conector.|Na expedição, comece com “Pedido liberado” e termine com “Coleta registrada”.
 Processo|processo atividade tarefa retângulo ação executar|O retângulo indica uma ação executável. Escreva quem faz na coluna apropriada e deixe o verbo dentro da caixa. Divida ações que podem falhar separadamente.|Na separação, “Ler etiqueta” e “Comparar endereço” são etapas distintas se o leitor puder falhar.
@@ -114,6 +114,17 @@ for(const row of manual.split('\n')){
  cards.push(card);sec.items.push(card);
  }
 }
+const pinsHelp={mode:'F',name:'Conexões e edição na folha',items:[]};
+sections.push(pinsHelp);
+for(const [title,keys,answer,example] of [
+ ['Como usar o Conector direto?','conectar direto borda origem destino ligar seta alinhada traçado reto cotovelo','Clique em Conector direto na lateral. No desenho livre, clique na borda de saída e depois na borda de chegada da mesma folha. Também pode arrastar de uma até a outra. Escolha Reto ou Cotovelo antes de terminar.','Ligue duas caixas pelo mesmo lado para retornar à anterior. Para continuar em outra folha, use conectores circulares com a mesma letra.'],
+ ['Como ajustar as pontas da seta?','ponta saída chegada alinhamento alinhar mover reposicionar conector seta ponto','Clique na linha. Arraste o ponto azul para mudar a saída ou o verde para mudar a chegada. Solte na borda desejada. Automático devolve o cálculo das pontas ao editor.','Se duas setas chegam juntas, mova a ponta verde de uma delas um pouco mais para o lado.'],
+ ['Como ligar Sim e Não no gateway?','gateway gatway decisão sim não conector direto ligar destino','Use + para criar um novo símbolo. Para ligar a um já existente, use Conector direto, indique a borda da decisão e a do destino, escolha Sim ou Não e confirme. Confira o destino antes de substituir uma saída.','Em “Há danos?”, ligue Sim a “Segregar” e Não a “Efetuar transbordo”. O destino pode ser um conector circular.'],
+ ['Como remover um responsável?','excluir apagar retirar desmarcar desvincular responsável função pessoa menos','Para retirar de uma única atividade, selecione a caixa e desmarque a função na folha. O botão vermelho de menos exclui a função da lista e de todas as atividades vinculadas.','Se o Conferente só deixou de participar da coleta, desmarque a função na coleta e mantenha o cadastro.']
+]){
+ const card={title,keys,answer,example,sec:pinsHelp,words:terms(title+' '+keys),head:terms(title)};
+ cards.push(card);pinsHelp.items.push(card);
+}
 const vocab=[...new Set(cards.flatMap(c=>c.words))];
 const weight=new Map(vocab.map(t=>[t,Math.log(1+cards.length/(1+cards.filter(c=>c.words.includes(t)).length))]));
 function rank(query,mode){
@@ -129,6 +140,11 @@ function rank(query,mode){
  if(!hits)return null;
  if(c.head.length&&c.head.every(t=>q.includes(t)))score+=2;
  const preferred=(
+ use!=='B'&&q.some(t=>['gateway','gatway'].includes(t))?pinsHelp.items[2].title:
+ use!=='B'&&q.some(t=>['ponta','pontas','alinhar','reposicionar'].includes(t))?pinsHelp.items[1].title:
+ use!=='B'&&q.includes('direto')?pinsHelp.items[0].title:
+ use!=='B'&&q.some(t=>t.startsWith('respons'))&&q.some(t=>['apagar','excluir','remover','desmarcar'].includes(t))?pinsHelp.items[3].title:
+ use!=='B'&&q.some(t=>t.startsWith('observac'))?'Como escrever uma observação?':
  q.includes('salvar')&&!q.some(t=>['pdf','excel'].includes(t)) ? (use==='B'?'Como salvar o BPMN?':'Como salvar o funcional?'):
  q.some(t=>['ligar','conectar','retorno','voltar'].includes(t))&&!q.some(t=>['folha','pagina','categoria','mensagem'].includes(t)) ? (use==='B'?'Como conectar ou retornar no BPMN?':q.includes('voltar')||q.includes('retorno')?'Como voltar à caixa de cima?':'Como conectar manualmente?'):
  q.includes('decisao')&&use==='B'?'Gateway exclusivo':
@@ -294,7 +310,7 @@ function reset(){
  last=null;log.replaceChildren();input.value='';
  const n=block('Como posso ajudar?','Consulte a base local ou confira o desenho aberto. As perguntas ficam nesta janela. O assistente não altera as etapas.');
  if(mode!=='G')add(n,'p','Para seguir uma rota, escreva “Localizar” e parte do nome de uma etapa.','case');
- for(const i of mode==='B'?[40,48,52,66]:mode==='F'?[13,16,17,60]:[0,1,4,5])btn(n,cards[i].title,()=>answer(cards[i]));
+ for(const i of mode==='B'?[40,48,52,66]:mode==='F'?[72,73,20,22]:[0,1,4,5])btn(n,cards[i].title,()=>answer(cards[i]));
 }
 const nav=get('nav');
 if(mode!=='G'){btn(nav,'Analisar fluxo',()=>diagnose());btn(nav,'Minha etapa',()=>diagnose(true))}
