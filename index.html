@@ -1692,6 +1692,107 @@ const Render = (() => {
 'use strict';
 
 /* ---------- roteador ortogonal de conectores ---------- */
+// Planeja o primeiro trecho pela face escolhida e contorna os blocos até o destino.
+function outletRoute(a,b,boxes,port,pad=17){
+ const ends=z=>({left:[z.l,z.y,-1,0],right:[z.r,z.y,1,0],up:[z.x,z.t,0,-1],down:[z.x,z.b,0,1]});
+ const start=ends(a)[port];
+ if(!start)return null;
+ const offset=([x,y,u,v])=>[x+pad*u,y+pad*v];
+ const p=offset(start);
+ let best,score=Infinity;
+ const test=(end,...mid)=>{
+   const path=[start.slice(0,2),p,...mid,offset(end),end.slice(0,2)].filter(([x,y],i,list)=>!i||x!==list[i-1][0]||y!==list[i-1][1]);
+   let cost=path.length*10;
+   for(let i=1;i<path.length;i++){
+     const [x,y]=path[i-1],[u,v]=path[i];
+     cost+=Math.abs(u-x)+Math.abs(v-y);
+     if(i>1){
+       const [l,t]=path[i-2];
+       if((x-l)*(u-x)+(y-t)*(v-y)<0)return;
+     }
+     for(const z of boxes)if(Math.max(x,u)>z.l&&Math.min(x,u)<z.r&&Math.max(y,v)>z.t&&Math.min(y,v)<z.b)cost+=100000;
+   }
+   if(cost<score){score=cost;best=path}
+ };
+ for(const end of Object.values(ends(b))){
+   const [x,y]=offset(end),[u,v]=p;
+   test(end,[x,v]);test(end,[u,y]);
+   for(const k of [Math.min(a.l,b.l)-pad,Math.max(a.r,b.r)+pad,(x+u)/2])test(end,[k,v],[k,y]);
+   for(const k of [Math.min(a.t,b.t)-pad,Math.max(a.b,b.b)+pad,(y+v)/2])test(end,[u,k],[x,k]);
+ }
+ if(best)for(let i=best.length-2;i>0;i--){
+   const [x,y]=best[i-1],[u,v]=best[i],[l,t]=best[i+1];
+   if(x===u&&u===l||y===v&&v===t)best.splice(i,1);
+ }
+ return score<100000?best:null;
+}
+const bpmnTest=new URLSearchParams(location.search).get('modelo')==='transbordo';
+const ports=[['','Automático'],['left','Esquerda'],['right','Direita'],['up','Cima'],['down','Baixo']];
+function portOf(t){
+ return X.q(t,'ExtendedAttributes')?.c.find(c=>c.a?.Name==='UniMap.ExitSide')?.a.Value||'';
+}
+function setPort(t,value){
+ let group=X.q(t,'ExtendedAttributes');
+ if(!group){group=E('ExtendedAttributes');t.c.push(group)}
+ group.c=group.c.filter(c=>c.a?.Name!=='UniMap.ExitSide');
+ if(value)group.c.push(E('ExtendedAttribute',{Name:'UniMap.ExitSide',Value:value}));
+}
+function flowRoute(t,A,B){
+ const port=portOf(t);
+ const autoReturn=!port&&B.y+B.h<A.y&&Math.abs(A.x+A.w/2-B.x-B.w/2)<(A.w+B.w)/2;
+ if(port||autoReturn){
+   const box=r=>({x:r.x+r.w/2,y:r.y+r.h/2,l:r.x,t:r.y,r:r.x+r.w,b:r.y+r.h});
+   const boxes=Ed.idx.acts.map(o=>box(Router.box(o)));
+   const path=outletRoute(box(A),box(B),boxes,port||'left',30);
+   if(path)return path.map(([x,y])=>({x,y}));
+ }
+ return Router.route(A,B);
+}
+function decisionEdge(o,tag){
+ return Ed.idx.flows.find(f=>f.n.a.From===o.id&&f.n.a.Name?.trim().toLowerCase()===tag.toLowerCase());
+}
+function decisionControls(view,o){
+ const targets=[['','Escolha uma etapa'],...Ed.idx.acts.filter(a=>a.proc===o.proc&&Ed.validConn(o,a,'flow')).map(a=>[a.id,Ed.nameOf(a)||KIND_LABEL[a.kind]])];
+ return view.sec('Saídas da decisão',['Sim','Não'].map(tag=>{
+   const edge=decisionEdge(o,tag);
+   return view.sel('Destino de '+tag,'exitTarget'+tag,targets,edge?.n.a.To||'')+
+     view.sel('Lado de '+tag,'exitPort'+tag,ports,edge?portOf(edge.n):'');
+ }).join(''));
+}
+function editDecision(o,prop,v){
+ const tag=prop.endsWith('Sim')?'Sim':'Não',isPort=prop.startsWith('exitPort');
+ const old=decisionEdge(o,tag);
+ if(isPort&&!old){UI.toast('Escolha o destino de '+tag+' primeiro.');return}
+ if(!isPort&&!v){UI.refresh();return}
+ Ed.do(()=>{
+   let t=old?.n;
+   if(isPort)setPort(t,v);
+   else if(t)t.a.To=v;
+   else{
+     t=Ed.idx.flows.find(f=>f.n.a.From===o.id&&f.n.a.To===v&&!f.n.a.Name)?.n||Ed.connect(o,Ed.get(v));
+     if(!t)return;
+     t.a.Name=tag;
+   }
+   Sc.setPts(t,flowRoute(t,Router.box(o),Router.box(Ed.get(t.a.To))));
+   Ed._autoLabel(t);
+ });
+}
+function loadTransbordo(){
+ Ed.d.doc.root.a.Name='Transbordo · teste sem gravação automática';
+ const nodes=[
+  ['start','',155,95],['task','Coletar material no depósito',330,95],
+  ['task','Posicionar na ilha de transbordo',330,235],['gateway','Meios para transbordo OK?',330,380],
+  ['task','Informar o encarregado',590,380],['task','Efetuar transbordo',330,535],['end','',550,535]
+ ].map(([k,name,x,y])=>Ed.addActivity(k,k==='task'?{name,w:180,h:70}:{name},x,y));
+ Ed.reindex();
+ for(const [a,b,tag,port] of [[0,1],[1,2],[2,3],[3,4,'Não','right'],[3,5,'Sim','down'],[4,2],[5,6]]){
+   const t=Ed.connect(Ed.get(nodes[a].a.Id),Ed.get(nodes[b].a.Id));
+   if(tag){t.a.Name=tag;setPort(t,port);Ed._autoLabel(t)}
+ }
+ Ed.reindex();Ed.rerouteFor(nodes.map(n=>n.a.Id));Ed.select(nodes[3].a.Id);
+ UI.refresh();
+}
+
 const Router = {
   box(o) {
     /* caixa de ancoragem: eventos são círculos centrados */
@@ -1912,6 +2013,7 @@ const Ed = {
     const proc = from.proc;
     const type = from.kind === 'gateway' ? 'CONDITION' : null;
     const t = Sc.makeFlow(from.id, to.id, pts, { type: type && this._gatewayNeedsCond(from) ? type : null });
+    if(B.y+B.h<A.y)Sc.setPts(t,flowRoute(t,A,B));
     this.procList(proc, 'Transitions').c.push(t);
     return t;
   },
@@ -1927,7 +2029,7 @@ const Ed = {
       const a = this.get(from), b = this.get(to);
       if (!a || !b) continue;
       const A = a.act ? Router.box(a) : Sc.rect(a.n), B = b.act ? Router.box(b) : Sc.rect(b.n);
-      Sc.setPts(f.n, Router.clean(Router.route(A, B)));
+      Sc.setPts(f.n, Router.clean(flowRoute(f.n,A,B)));
       // desfaz portas fixas (a geometria agora é automática)
       const g = Sc.cgfx(f.n); if (g) { delete g.a.FromPort; delete g.a.ToPort; }
       if (f.n.t === 'Transition' && f.n.a.Name) this._autoLabel(f.n);
@@ -2776,7 +2878,7 @@ const View = {
       for (const f of moved) {
         const a = Ed.get(f.n.a.From || f.n.a.Source), b = Ed.get(f.n.a.To || f.n.a.Target); if (!a || !b) continue;
         const A = a.act ? Router.box(a) : Sc.rect(a.n), B = b.act ? Router.box(b) : Sc.rect(b.n);
-        Sc.setPts(f.n, Router.clean(Router.route(A, B)));
+        Sc.setPts(f.n, Router.clean(flowRoute(f.n,A,B)));
         const cg = Sc.cgfx(f.n); delete cg.a.FromPort; delete cg.a.ToPort;
         if (f.n.t === 'Transition' && f.n.a.Name) Ed._autoLabel(f.n);
       }
@@ -2868,7 +2970,7 @@ const View = {
           if (k && ((k === 'From' && Ed.validConn(dr.target, Ed.get(n.a.To), 'flow')) || (k === 'To' && Ed.validConn(Ed.get(n.a.From), dr.target, 'flow')) || k === 'Source' || k === 'Target')) {
             n.a[k] = dr.target.id;
             const a = Ed.get(n.a.From || n.a.Source), b = Ed.get(n.a.To || n.a.Target);
-            if (a && b) { Ed.idx.byId.set(dr.target.id, dr.target); Sc.setPts(n, Router.clean(Router.route(a.act ? Router.box(a) : Sc.rect(a.n), b.act ? Router.box(b) : Sc.rect(b.n)))); }
+            if (a && b) { Ed.idx.byId.set(dr.target.id, dr.target); Sc.setPts(n, Router.clean(flowRoute(n,a.act ? Router.box(a) : Sc.rect(a.n), b.act ? Router.box(b) : Sc.rect(b.n)))); }
             Ed.commit();
           } else { Sc.setPts(dr.o.n, dr.pts0); Ed.d.undo.pop(); UI.toast('Conexão inválida.'); }
         }
@@ -3762,6 +3864,7 @@ const Props = {
         gen += this.sel('Repetição', 'loop', [['None', 'Nenhuma'], ['Standard', 'Laço (loop)'], ['MultiInstance:Parallel', 'Múltiplas instâncias (paralelo)'], ['MultiInstance:Sequential', 'Múltiplas instâncias (sequencial)']], lt === 'MultiInstance' ? 'MultiInstance:' + (lm || 'Parallel') : lt);
         gen += this.chk('Compensação', 'comp', X.q(n, 'Implementation/Task') && X.bool(X.q(n, 'Implementation/Task').a.IsForCompensation));
       }
+      if(o.kind==='gateway'&&Ed._gatewayNeedsCond(o))s+=decisionControls(this,o);
       if (o.kind === 'gateway') gen += this.sel('Tipo', 'gwType', GATEWAY_TYPES.map(t => [t.id, t.label]), Sc.gatewayType(n));
       if (o.kind === 'start') gen += this.sel('Gatilho', 'trigger', START_TRIGGERS, Sc.trigger(n));
       if (o.kind === 'inter') gen += this.sel('Gatilho', 'trigger', INTER_TRIGGERS, Sc.trigger(n)) + this.sel('Comportamento', 'throw', [['catch', 'Capturar (recebe)'], ['throw', 'Lançar (envia)']], Sc.isThrow(n) ? 'throw' : 'catch');
@@ -3822,6 +3925,7 @@ const Props = {
     const el = e.target; const p = el.dataset.p; if (!p) return;
     const v = el.type === 'checkbox' ? el.checked : el.value;
     const sel = Ed.selected(); const o = sel[0];
+    if(o?.kind==='gateway'&&p.startsWith('exit'))return editDecision(o,p,v);
     if (p.startsWith('d.')) {
       const r = Ed.d.doc.root; const ph = X.q(r, 'PackageHeader'), rh = X.q(r, 'RedefinableHeader');
       Ed.do(() => {
@@ -4139,7 +4243,7 @@ const File = {
   async kvDel(k) { try { const db = await this.idb(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; }); db.close(); } catch (_) {} },
 
   async confirmDiscard() { if (!Ed.dirty) return true; return UI.confirm('Alterações não salvas', 'O modelo tem alterações não salvas. Deseja descartá-las?', 'Descartar'); },
-  async newModel() { if (!await this.confirmDiscard()) return; const m = Model.newModel(); UI.openTabs = []; Ed.setModel(m); View.fit(); this.kvDel('autosave'); },
+  async newModel() { if (!await this.confirmDiscard()) return; const m = Model.newModel(); UI.openTabs = []; Ed.setModel(m); View.fit(); if(!bpmnTest)this.kvDel('autosave'); },
   async open() {
     if (!await this.confirmDiscard()) return;
     if (window.showOpenFilePicker) {
@@ -4156,7 +4260,7 @@ const File = {
     try {
       const m = await Model.load(buf, name);
       UI.openTabs = []; Ed.setModel(m, handle); View.fit(); UI.toast('Aberto: ' + name);
-      this.kvDel('autosave');
+      if(!bpmnTest)this.kvDel('autosave');
     } catch (e) { console.error(e); UI.alert('Não foi possível abrir', `O arquivo “${U.esc(name)}” não pôde ser lido como modelo .bpm.<br><small>${U.esc(e.message || e)}</small>`); }
   },
   async save(as = false) {
@@ -4164,7 +4268,7 @@ const File = {
     Ed.closeEditorIfAny && Ed.closeEditorIfAny();
     let bytes;
     try { bytes = await Model.save(m); } catch (e) { console.error(e); UI.alert('Erro ao salvar', U.esc(e.message || e)); return; }
-    const done = (name) => { if (name) m.fileName = name; Ed.dirty = false; m.dirty = false; for (const d of m.diagrams) d.dirty = false; UI.refresh(); Panels.explorer(); UI.toast('Salvo: ' + m.fileName); this.kvDel('autosave'); };
+    const done = (name) => { if (name) m.fileName = name; Ed.dirty = false; m.dirty = false; for (const d of m.diagrams) d.dirty = false; UI.refresh(); Panels.explorer(); UI.toast('Salvo: ' + m.fileName); if(!bpmnTest)this.kvDel('autosave'); };
     if (window.showSaveFilePicker) {
       try {
         let h = Ed.fileHandle;
@@ -4180,11 +4284,11 @@ const File = {
 
   /* autosave local (IndexedDB) */
   _t: 0,
-  scheduleAutosave() { clearTimeout(this._t); this._t = setTimeout(async () => { if (!Ed.model || !Ed.dirty) return; try { const b = await Model.save(Ed.model, { touch: false }); await this.kvSet('autosave', { name: Ed.model.fileName, at: Date.now(), data: b }); } catch (_) {} }, 4000); },
+  scheduleAutosave() { if(bpmnTest)return;clearTimeout(this._t); this._t = setTimeout(async () => { if (!Ed.model || !Ed.dirty) return; try { const b = await Model.save(Ed.model, { touch: false }); await this.kvSet('autosave', { name: Ed.model.fileName, at: Date.now(), data: b }); } catch (_) {} }, 4000); },
   async tryRestore() {
     const r = await this.kvGet('autosave'); if (!r || !r.data) return false;
     const ok = await UI.confirm('Restaurar sessão', `Foi encontrada uma cópia automática não salva de “${U.esc(r.name)}” (${new Date(r.at).toLocaleString('pt-BR')}). Deseja restaurá-la?`, 'Restaurar');
-    if (!ok) { this.kvDel('autosave'); return false; }
+    if (!ok) { if(!bpmnTest)this.kvDel('autosave'); return false; }
     await this.loadBuffer(r.data, r.name, null); Ed.dirty = true; UI.refresh(); return true;
   },
 };
@@ -4281,7 +4385,7 @@ async function boot() {
   $('#zoomRange').oninput = e => View.setZoom(+e.target.value / 100);
   $('#zoomOutBtn').onclick = () => View.setZoom(View.stepZoom(-1)); $('#zoomInBtn').onclick = () => View.setZoom(View.stepZoom(1)); $('#zoomFitBtn').onclick = () => View.fit();
   $('#brand').onclick = () => About.open();
-  window.addEventListener('beforeunload', e => { if (Ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (Ed.dirty&&!bpmnTest) { e.preventDefault(); e.returnValue = ''; } });
   /* arrastar e soltar .bpm */
   window.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   window.addEventListener('drop', async e => {
@@ -4291,7 +4395,8 @@ async function boot() {
   });
   Ed.setModel(Model.newModel());
   View.fit();
-  const restored = await File.tryRestore();
+  if(bpmnTest){loadTransbordo();View.fit()}
+  const restored = bpmnTest||await File.tryRestore();
   if (!restored && !localStorage.getItem('unimap.welcomed')) {
     try { localStorage.setItem('unimap.welcomed', '1'); } catch (_) {}
     UI.toast(View.coarse ? 'Bem-vindo ao UNIMAP! Toque em Arquivo ▸ Abrir para carregar um .bpm.' : 'Bem-vindo ao UNIMAP! Arraste um arquivo .bpm para cá ou use Arquivo ▸ Abrir.', 5000);
