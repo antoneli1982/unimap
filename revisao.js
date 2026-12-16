@@ -15,7 +15,7 @@ function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
    for(const n of seen)for(const e of n[key])seen.add(e.to);
    return seen;
  }
- const reached=walk(starts,'out'),finishes=walk(ends,'ins');
+ const reached=walk(starts.concat(nodes.filter(n=>n.boundary)),'out'),finishes=walk(ends,'ins');
  if(!nodes.length)warn(null,'Comece pelo evento de início e acrescente a primeira atividade.');
  else{
    if(!starts.length)warn(null,'Confira onde o processo começa. Nenhum início foi identificado.');
@@ -23,10 +23,10 @@ function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
  }
  for(const [i,n] of nodes.entries()){
    const out=n.out,ins=n.ins;
-   if(n.action&&!n.label.trim())warn(n,'Descreva a ação com verbo e objeto. Exemplo de tarefa: conferir o lote.');
+   if(n.action&&!n.label.trim())warn(n,'Descreva a ação com verbo e objeto, como “Conferir o lote”.');
    if(!n.start&&!ins.length&&!n.boundary)warn(n,'Sem entrada. Ligue a etapa anterior ou confirme se este é outro início.');
    else if(starts.length&&!reached.has(n)&&!n.boundary)warn(n,'Nenhum caminho desde o início chega aqui. Confira o sentido das setas.');
-   if(!n.end&&!out.length)warn(n,'Sem saída. Indique a próxima etapa ou o fim deste caminho.');
+   if(!n.end&&!out.length&&!n.openConnector&&!(n.support&&ins.some(e=>e.to.out.some(t=>!t.to.support))))warn(n,'Sem saída. Indique a próxima etapa ou o fim deste caminho.');
    else if(ends.length&&!finishes.has(n)&&out.length)warn(n,'Este caminho não alcança um fim. Confira se existe uma saída do retorno.');
    if(n.start&&ins.length&&bpmn)warn(n,'O retorno chega ao início. Direcione a seta à tarefa que deve ser repetida.');
    if(n.end&&out.length)warn(n,'Há uma saída depois do fim. Confira o destino.');
@@ -43,7 +43,7 @@ function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
    }
    if(n.gateway&&ins.length===1&&out.length===1)warn(n,'O gateway tem uma entrada e uma saída. Confira se falta uma alternativa.');
    if(n.parallel&&out.some(e=>/^(sim|não)$/i.test(e.tag)))warn(n,'O gateway paralelo abre todos os caminhos. Para escolher entre Sim e Não, confira o gateway exclusivo.');
-   if(n.action&&out.length>1)warn(n,'Há várias saídas. Indique se são alternativas ou tarefas simultâneas.');
+   if(n.action&&out.filter(e=>!e.to.support).length>1)warn(n,'Há várias saídas. Indique se são alternativas ou tarefas simultâneas.');
    if(n.rect)for(let j=0;j<i;j++){
      const a=n.rect,b=nodes[j].rect;
      if(b&&a.page===b.page&&Math.min(a.r,b.r)-Math.max(a.l,b.l)>3&&Math.min(a.b,b.b)-Math.max(a.t,b.t)>3)
@@ -54,7 +54,7 @@ function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
  [
  ['Desenhe o caminho normal','Comece pelo fato que dispara o processo. Escreva a ação, quem a executa e o resultado. No transbordo, siga a lista de prioridades até a atualização do saldo.'],
  ['Dê nomes que orientem a operação','Use “Conferir quantidade” em vez de “Conferência”. Para uma decisão, escreva “Quantidade confere?” e descreva o que fazer em cada saída.'],
- bpmn?['Use as raias','Separe as funções de quem executa. Para uma tarefa realizada por outro setor da mesma empresa, avalie uma raia no mesmo participante.']:['Insira sem refazer as setas','Arraste o símbolo do menu até a seta ficar azul. Ao soltar, o editor abre espaço e liga as duas partes. Para uma etapa independente, solte no espaço livre.'],
+ bpmn?['Use as raias','Separe as funções de quem executa. Para uma tarefa realizada por outro setor da mesma empresa, avalie uma raia no mesmo participante.']:['Insira sem refazer as setas','Arraste o símbolo do menu até a seta ficar azul. Ao soltar, o editor abre espaço e liga as duas partes. Para uma etapa independente, solte no espaço livre. Ctrl+Z desfaz a alteração.'],
  bpmn?['Edite sem procurar o comando','Use F2 para nomear, Ctrl+D para duplicar e Ctrl+Z para desfazer. Com Espaço pressionado, arraste a área de desenho.']:['Escreva e conecte','Dê dois cliques para escrever. Arraste o + até uma caixa existente para ligar. Se quiser inserir outra atividade, clique no + e escolha o símbolo.']
  ],
  [
@@ -111,8 +111,8 @@ function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
    if(here.info)make(body,'p',here.info);
    if(trail.indexOf(here)<trail.length-1)make(body,'p','Você voltou a esta etapa. Confira a condição para sair da repetição.');
    if(here.parallel)make(body,'p','Examine cada caminho paralelo separadamente.');
-   if(!here.out.length)make(body,'p',here.end?'Fim do percurso.':'Não há uma próxima etapa ligada.');
-   for(const e of here.out)button(body,(e.tag||'Seguir')+' → '+e.to.name,()=>{trail.push(e.to);path()},'rvItem');
+   if(!here.out.length)make(body,'p',here.end?'Fim do percurso.':here.support?'Informação de apoio. Volte um passo para continuar o processo.':here.openConnector?'Confira em qual folha este conector continua.':'Não há uma próxima etapa ligada.');
+   for(const e of here.out)button(body,(e.tag||(e.to.support?'Consultar':'Seguir'))+' → '+e.to.name,()=>{trail.push(e.to);path()},'rvItem');
  }
  function show(i){
    body.replaceChildren();dialog.scrollTop=0;
