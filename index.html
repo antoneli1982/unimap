@@ -434,7 +434,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 <div id="app" hidden>
   <header id="titlebar">
     <button id="brand" class="brand" title="Sobre o UNIMAP"><img id="bpmnLogo" alt="UniMap"><b>UNIMAP</b></button>
-    <a id="categoriesBack" href="./" aria-label="Voltar às categorias">‹ Categorias<span> / BPMN</span></a>
+    <a id="categoriesBack" href="index.html" aria-label="Voltar às categorias">‹ Categorias<span> / BPMN</span></a>
     <div class="quick">
       <button id="qSave" class="qb" title="Salvar (Ctrl+S)" aria-label="Salvar"><i class="ph" data-ico="save"></i></button>
       <button id="qUndo" class="qb" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><i class="ph" data-ico="undo"></i></button>
@@ -4329,11 +4329,11 @@ const About = {
   },
 };
 
-function reviewBpmn(){
+function reviewBpmn(inspect=false){
  const notes=[],nodes=Ed.idx.acts.map((o,i)=>{
    const label=Ed.nameOf(o).trim(),gateway=o.kind==='gateway',type=gateway?Sc.gatewayType(o.n):'';
    const r=Router.box(o);
-   return {id:o.id,label,name:(i+1)+' · '+(label||KIND_LABEL[o.kind]),info:[KIND_LABEL[o.kind],X.text(o.n,'Description')].filter(Boolean).join(' · '),
+   return {id:o.id,label,selected:Ed.sel.has(o.id),kind:KIND_LABEL[o.kind],name:(i+1)+' · '+(label||KIND_LABEL[o.kind]),info:[KIND_LABEL[o.kind],X.text(o.n,'Description')].filter(Boolean).join(' · '),
      start:o.kind==='start',end:o.kind==='end',boundary:Sc.isBoundary(o.n),action:['task','subprocess'].includes(o.kind),
      gateway,choice:['Exclusive','ExclusiveNoMarker','Inclusive'].includes(type),parallel:type==='Parallel',
      rect:{l:r.x,t:r.y,r:r.x+r.w,b:r.y+r.h}};
@@ -4343,9 +4343,11 @@ function reviewBpmn(){
    const a=Ed.get(n.a.From),b=Ed.get(n.a.To);
    if(a&&b&&a.proc!==b.proc)notes.push({n:nodes.find(o=>o.id===a.id),text:'Confira a sequência entre processos distintos. Verifique se é uma troca de mensagens.'});
  }
- openProcessReview({bpmn:true,nodes,links,notes,locate(n){
+ const report={bpmn:true,nodes,links,notes,locate(n){
    const o=Ed.get(n.id);if(o){Ed.select(o.id);View.centerOn(o);View.schedule()}
- }});
+ }};
+ if(inspect===true)return openProcessReview(report,true);
+ openProcessReview(report);
 }
 document.getElementById('reviewFlow').onclick=reviewBpmn;
 
@@ -4392,7 +4394,7 @@ async function boot() {
   document.getElementById('categoriesBack').onclick = e => {
     if (Ed.dirty) {
       e.preventDefault();
-      window.open('./', '_blank', 'noopener');
+      window.open('index.html', '_blank', 'noopener');
     }
   };
   $$('i.ph[data-ico]').forEach(el => { el.outerHTML = ico(el.dataset.ico, 18); });
@@ -4430,6 +4432,7 @@ async function boot() {
 document.addEventListener('DOMContentLoaded', () => { boot().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;background:#fff;color:#b00;padding:20px;z-index:99999;white-space:pre-wrap">Erro ao iniciar o UNIMAP:\n${String(e && e.stack || e)}</pre>`); }); });
 
 </script>
-<script src="revisao.js?v=1"></script>
+<script src="revisao.js?v=3"></script>
+<script src="assistente.js?v=1"></script>
 </body>
 </html>
