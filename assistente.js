@@ -243,7 +243,7 @@ function showPageButtons(n){
    frame.style.cssText='overflow:hidden;position:relative;margin:3px 0 10px;max-width:'+w+'px;aspect-ratio:'+w+'/'+h;
    const img=add(frame,'img','');
    img.alt=x===4?'Nova página, ao lado de Continuar fluxo':'Adicionar nova página, ao lado de Duplicar página';
-   img.style.cssText='position:absolute;max-width:none;height:auto;width:'+153600/w+'%;left:'+(-100*x/w)+'%;top:'+(-100*y/h)+'%';
+   img.style.cssText='position:absolute;border-radius:0;max-width:none;height:auto;width:'+153600/w+'%;left:'+(-100*x/w)+'%;top:'+(-100*y/h)+'%';
    img.src=pageCapture;
  }
 }
