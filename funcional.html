@@ -252,6 +252,7 @@ dialog::backdrop{background:#14213666}
 'use strict';
 const el=id=>document.getElementById(id);
 const demo=new URLSearchParams(location.search).get('modelo')==='transbordo';
+const sandboxDemo=demo&&new URLSearchParams(location.search).get('teste')==='1';
 const key=demo?'unimap.transbordo.preview.v1':'unimap.functional.v1';
 const step=(name='',owner='',notes='',type='Atividade',yes='',no='',page=false)=>({name,owner,notes,type,yes,no,page});
 const fresh=()=>({title:'Novo processo',code:'',rev:'',steps:[step()]});
@@ -300,6 +301,7 @@ function parse(raw){
  return d;
 }
 function persist(){
+ if(sandboxDemo){el('status').textContent='Teste de transbordo · sem gravação automática';return}
  try{localStorage.setItem(key,JSON.stringify(doc));el('status').textContent='Rascunho salvo neste navegador'}
  catch{el('status').textContent='Salve em arquivo para guardar as alterações'}
 }
@@ -697,6 +699,41 @@ function symbol(n,i,j){
  ${isSE()?boxRefs(n,-r,-b-5,2*r):n.person||n.remarks?text(['('+letters(i).toLowerCase()+')'],r-10,-b-5,11,true):''}</g>`;
 }
 // Compara rotas ortogonais, penalizando curvas e passagens pelo interior dos blocos.
+// Planeja o primeiro trecho pela face escolhida e contorna os blocos até o destino.
+function outletRoute(a,b,boxes,port,pad=17){
+ const ends=z=>({left:[z.l,z.y,-1,0],right:[z.r,z.y,1,0],up:[z.x,z.t,0,-1],down:[z.x,z.b,0,1]});
+ const start=ends(a)[port];
+ if(!start)return null;
+ const offset=([x,y,u,v])=>[x+pad*u,y+pad*v];
+ const p=offset(start);
+ let best,score=Infinity;
+ const test=(end,...mid)=>{
+   const path=[start.slice(0,2),p,...mid,offset(end),end.slice(0,2)].filter(([x,y],i,list)=>!i||x!==list[i-1][0]||y!==list[i-1][1]);
+   let cost=path.length*10;
+   for(let i=1;i<path.length;i++){
+     const [x,y]=path[i-1],[u,v]=path[i];
+     cost+=Math.abs(u-x)+Math.abs(v-y);
+     if(i>1){
+       const [l,t]=path[i-2];
+       if((x-l)*(u-x)+(y-t)*(v-y)<0)return;
+     }
+     for(const z of boxes)if(Math.max(x,u)>z.l&&Math.min(x,u)<z.r&&Math.max(y,v)>z.t&&Math.min(y,v)<z.b)cost+=100000;
+   }
+   if(cost<score){score=cost;best=path}
+ };
+ for(const end of Object.values(ends(b))){
+   const [x,y]=offset(end),[u,v]=p;
+   test(end,[x,v]);test(end,[u,y]);
+   for(const k of [Math.min(a.l,b.l)-pad,Math.max(a.r,b.r)+pad,(x+u)/2])test(end,[k,v],[k,y]);
+   for(const k of [Math.min(a.t,b.t)-pad,Math.max(a.b,b.b)+pad,(y+v)/2])test(end,[u,k],[x,k]);
+ }
+ if(best)for(let i=best.length-2;i>0;i--){
+   const [x,y]=best[i-1],[u,v]=best[i],[l,t]=best[i+1];
+   if(x===u&&u===l||y===v&&v===t)best.splice(i,1);
+ }
+ return score<100000?best:null;
+}
+
 function route(e,boxes,reverse,decision=false){
  const a=boxes[e.a],b=boxes[e.b];
  let best=Infinity,points;
@@ -745,6 +782,7 @@ function route(e,boxes,reverse,decision=false){
      test([[a.x,y],[a.x,out],[into,out],[into,b.y],[x,b.y]]);
    }
  }
+ if(e.port)points=outletRoute(a,b,boxes,e.port,16)||points;
  if(!points)return e.port?route({...e,port:undefined},boxes,reverse,decision):'';
  const [[x,y],[u,v]]=points;
  const half=Math.max(12,ctx.measureText(e.tag).width/2+4);
@@ -1659,7 +1697,7 @@ function boxRefs(item,x,y,width){
 }
 
 if(demo)doc=sample();
-try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
+if(!sandboxDemo)try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
 refresh();
 if(!demo)startMenu();
 </script>
