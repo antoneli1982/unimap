@@ -241,14 +241,14 @@ label[hidden],#connectExisting[hidden]{display:none}
 [data-aux] strong{font:700 21px Georgia;text-align:center;width:36px}
 [data-aux][aria-pressed=true]{outline:2px solid #117557}
 .saveGroup{display:flex}
-@media(min-width:760px) and (max-width:1620px){nav{gap:6px;padding:8px 10px}nav button{padding-inline:8px}}
-#save,#continuePage{background:#155878;color:white;border-color:#155878}
+@media(min-width:760px) and (max-width:1620px){nav{gap:6px;padding:8px 10px}nav button{padding-inline:6px;font-size:12px}}
+#save,#visioOut,#continuePage{background:#155878;color:white;border-color:#155878}
 #save{border-radius:6px 0 0 6px}
 #copyFile{border-radius:0 6px 6px 0;color:#155878;padding:4px 8px;font-size:18px}
 #newSheet{color:#125a46;border-color:#82bfae}
-#pageDialog,#textDialog{width:min(430px,94vw);padding:22px}
-#pageDialog p{font-size:14px;line-height:1.5}
-#pageDialog button{width:100%;margin-top:8px}
+#visioDialog,#pageDialog,#textDialog{width:min(430px,94vw);padding:22px}
+#visioDialog p,#pageDialog p{font-size:14px;line-height:1.5}
+#visioDialog button,#pageDialog button{width:100%;margin-top:8px}
 #placeHint{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:15;padding:10px 14px;background:#0e604d;color:white;border-radius:8px;pointer-events:none}
 @media print{#placeHint{display:none}}
 </style>
@@ -258,7 +258,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <button id="free">Mover livremente</button><span id="mode" hidden>Desenho livre</span><button id="undo" disabled>Desfazer</button><button id="blank">Novo / Exemplos</button><button id="example">Exemplo de transbordo SESÉ</button>
 <button id="openFile">Abrir</button><input type="file" hidden style="display:none" id="upload" accept=".json">
 <button class="excelBtn" id="excelOut">Exportar Excel</button><button class="excelBtn" id="excelIn">Importar Excel</button><input type="file" id="xlsxFile" hidden style="display:none" accept=".xlsx">
-<div class="saveGroup"><button id="save" title="Salvar o fluxo editável na máquina (Ctrl+S)">Salvar no computador</button><button id="copyFile" aria-label="Baixar cópia do fluxo" title="Baixar cópia do fluxo">⇩</button></div>
+<button id="visioMenu" style="color:#244e9a;border-color:#9cb6dc">Visio ▾</button><div class="saveGroup"><button id="save" title="Salvar o fluxo editável na máquina (Ctrl+S)">Salvar no computador</button><button id="copyFile" aria-label="Baixar cópia do fluxo" title="Baixar cópia do fluxo">⇩</button></div>
 <button id="newSheet">+ Adicionar página</button>
 <span id="count"></span>
 <button id="reviewFlow" style="background:#174c78;color:white">Revisar fluxo</button><button class="primary" id="printDoc">Imprimir / PDF</button>
@@ -290,9 +290,18 @@ label[hidden],#connectExisting[hidden]{display:none}
 <h3>Usar um exemplo</h3>
 <button id="simpleFlow">Conferência de material<small>Exemplo com uma decisão e dois caminhos.</small></button>
 <button id="sampleFlow">Transbordo SESÉ<small>Duas folhas com responsáveis, referências e observações.</small></button>
+<button id="openVisio">Importar Visio<small>Abra um desenho do Microsoft Visio (.vsdx).</small></button>
 <button id="openExcel">Importar Excel<small>Abra uma planilha .xlsx do UniMap ou uma lista de atividades.</small></button>
 <button id="openSaved">Abrir arquivo salvo</button>
 </dialog>
+<dialog id="visioDialog" aria-labelledby="visioTitle">
+<h2 id="visioTitle">Microsoft Visio</h2>
+<p>Use arquivos .vsdx com formas e ligações editáveis. Cada folha vira uma página.</p>
+<button id="visioOut">Exportar Visio (.vsdx)</button>
+<button id="visioIn">Importar Visio (.vsdx)</button>
+<p>Na importação de outros desenhos, confira as posições e as setas. Grupos, imagens, temas e símbolos personalizados podem ser simplificados ou omitidos. Guarde o original.</p>
+<form method="dialog"><button>Fechar</button></form></dialog>
+<input type="file" id="visioFile" hidden style="display:none" accept=".vsdx">
 <dialog id="pageDialog" aria-labelledby="pageTitle">
 <h2 id="pageTitle">Adicionar página</h2>
 <p id="pageInfo"></p><p id="pageTip"></p>
@@ -3082,7 +3091,8 @@ if(returnDemo){
 refresh();
 if(!demo&&!returnDemo)startMenu();
 </script>
-<script src="excel.js?v=8"></script>
+<script src="excel.js?v=9"></script>
+<script src="visio.js?v=1"></script>
 <script src="revisao.js?v=3"></script>
-<script src="assistente.js?v=fluxoana7"></script>
+<script src="assistente.js?v=fluxoana8"></script>
 </html>

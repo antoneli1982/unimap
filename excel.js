@@ -281,13 +281,13 @@ async function exportBytes(d){
 function check(ok,msg){if(!ok)throw Error(msg)}
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 const all=(el,name)=>Array.from(el.getElementsByTagNameNS('*',name));
-async function unpack(bytes){
+function xmlArchive(bytes){
  check(bytes.byteLength<=15e6,'Arquivo acima de 15 MB.');
  const map=new Map(Zip.read(bytes).map(e=>[e.name,e]));
  let remaining=36e6;
  async function readXML(path){
    const e=map.get(path);
-   check(e&&e.usize<=remaining,'Planilha incompleta ou grande demais. Salve novamente como .xlsx.');
+   check(e&&e.usize<=remaining,'Arquivo incompleto ou grande demais.');
    remaining-=e.usize;
    let raw=e.raw;
    if(e.method===8){
@@ -303,8 +303,12 @@ async function unpack(bytes){
    const str=new TextDecoder().decode(raw);
    check(!/<!DOCTYPE|<!ENTITY/i.test(str),'XML não suportado.');
    const root=new DOMParser().parseFromString(str,'application/xml');
-   check(!all(root,'parsererror').length,'XML inválido na planilha.');return root;
+   check(!all(root,'parsererror').length,'XML inválido no arquivo.');return root;
  }
+ return {map,readXML};
+}
+async function unpack(bytes){
+ const {map,readXML}=xmlArchive(bytes);
  const wb=await readXML('xl/workbook.xml'),rels=await readXML('xl/_rels/workbook.xml.rels');
  const files=new Map(all(rels,'Relationship').map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
  const val=t=>all(t,'t').map(e=>e.textContent).join('').replace(/_x([0-9a-f]{4})_/gi,(_,v)=>String.fromCharCode(parseInt(v,16))).replaceAll('\r\n','\n');
@@ -435,7 +439,7 @@ function importTables(book,title){
  return parse(JSON.stringify(d));
 }
 async function read(bytes,title='Fluxograma importado'){return importTables(await unpack(bytes),title)}
-return {exportBytes,read};
+return {exportBytes,read,xmlArchive,Zip};
 })();
 
 el('excelOut').onclick=async()=>{
