@@ -194,7 +194,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <button id="openFile">Abrir</button><input type="file" hidden style="display:none" id="upload" accept=".json">
 <button id="save">Salvar arquivo</button><button id="newText">＋ Texto livre</button><span id="placeHint" hidden>Clique na folha para posicionar o texto.</span>
 <span id="count"></span>
-<button class="primary" id="printDoc">Imprimir / PDF</button>
+<button id="reviewFlow" style="background:#174c78;color:white">Revisar fluxo</button><button class="primary" id="printDoc">Imprimir / PDF</button>
 </nav>
 <dialog id="symbolDialog" aria-labelledby="symbolTitle">
 <div class="guideHeading"><h2 id="symbolTitle">Escolha o símbolo</h2><button class="explainToggle" id="pickerSwitch"></button></div>
@@ -2177,6 +2177,56 @@ function boxRefs(item,x,y,width){
  return '<g data-se-ref="1" style="cursor:pointer">'+fitted(refs,x,y,width*.48,12)+fitted(note,x+width,y,width*.43,12,'end')+'</g>';
 }
 
+function reviewFunctional(){
+ const locations=new Map(),pages=doc.free||freePages(locations);
+ const nodes=[],links=[],notes=[],connectors=new Map(),refs=new Map();
+ if(isSE()){
+   if(!doc.code.trim()||!doc.rev.trim()||!doc.sese.procedure?.trim())notes.push({text:'Confira código, revisão e procedimento no cabeçalho SESÉ.'});
+   const codes=doc.sese.roles.map(roleCode);
+   if(new Set(codes).size<codes.length)notes.push({text:'Há códigos de responsável repetidos. Confira a lista de funções.'});
+ }
+ for(const [page,p] of pages.entries()){
+   for(const e of p.edges)links.push({a:page+'/'+e.a,b:page+'/'+e.b,tag:e.tag});
+   p.nodes.forEach((m,i)=>{
+     const id=page+'/'+i,label=m.label.trim(),terminal=m.kind==='Início / Fim';
+     const out=p.edges.some(e=>e.a===i),inc=p.edges.some(e=>e.b===i);
+     const automatic=!doc.free&&[...locations].find(([,v])=>v.sheet===page&&v.index===i)?.[0];
+     const item=doc.free?m:typeof automatic==='number'?doc.steps[automatic]:null;
+     const n={id,page,i,automatic,label,name:'Folha '+(page+1)+' · '+letters(i)+' · '+(label||symbols[m.kind]),binary:m.kind==='Decisão',action:isBox(m),
+       start:terminal&&(out||!inc),end:terminal&&!out&&inc};
+     if(doc.free){
+       const {r,h}=geometry(m);
+       n.rect={page,l:m.x-r,r:m.x+r,t:m.y-h/2,b:m.y+h/2};
+     }
+     if(m.kind==='Conector'){
+       const key=(label||'A').toUpperCase();
+       if(!connectors.has(key))connectors.set(key,[]);
+       connectors.get(key).push({id,n,inc,out});
+     }
+     if(item&&isSE()){
+       const roles=roleRefs(item),ref=noteCode(item);
+       n.info=[roles&&'Responsável '+roles,ref,m.remarks].filter(Boolean).join(' · ');
+       if((n.action||n.binary)&&!roles)notes.push({n,text:'Vincule uma função ou confira a referência manual na caixa.'});
+       if(ref&&refs.has(ref))notes.push({n,text:'A observação '+ref+' também aparece em '+refs.get(ref)+'. Confira se a repetição é intencional.'});
+       if(ref)refs.set(ref,n.name);
+       if(item.noteRef?.trim()&&!m.remarks.trim())notes.push({n,text:'A referência da observação está preenchida, mas falta o texto.'});
+     }else n.info=[m.person,m.remarks].filter(Boolean).join(' · ');
+     nodes.push(n);
+   });
+ }
+ for(const [key,group] of connectors){
+   const from=group.filter(g=>g.inc&&!g.out),to=group.filter(g=>g.out&&!g.inc);
+   if(from.length===1&&to.length===1)links.push({a:from[0].id,b:to[0].id,tag:'Continuar em '+key});
+   else if(from.length||to.length)notes.push({n:group[0].n,text:'Confira o par de conectores '+key+'. Use a mesma referência na saída e na continuação.'});
+ }
+ openProcessReview({nodes,links,notes,locate(n){
+   if(doc.free){sheet=n.page;pick=n.i;syncFree();draw();canvas.querySelector('.chosen')?.scrollIntoView({block:'center'})}
+   else if(n.automatic!==undefined)edit(Number(String(n.automatic).split('/')[0]));
+   else canvas.children[n.page]?.scrollIntoView({block:'start'});
+ }});
+}
+el('reviewFlow').onclick=reviewFunctional;
+
 if(demo)doc=sample();
 if(!sandboxDemo)try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
 if(returnDemo){
@@ -2189,4 +2239,5 @@ if(returnDemo){
 refresh();
 if(!demo&&!returnDemo)startMenu();
 </script>
+<script src="revisao.js?v=1"></script>
 </html>
