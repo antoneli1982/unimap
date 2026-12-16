@@ -61,6 +61,8 @@ g.active .hit,g[data-i]:hover .hit{fill:white}
 aside .symbols>button[data-tip]{cursor:grab;touch-action:none;user-select:none}
 .draggingSymbol,.draggingSymbol *{cursor:grabbing!important;user-select:none}
 .palettePreview{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%);height:auto;opacity:.92;filter:drop-shadow(0 3px 4px #21374833)}
+@media screen{.snapLine>path:first-child{stroke:#0076d7;stroke-width:4}.snapLine>path:nth-child(2){fill:#0076d7}}
+.palettePreview.snapped{box-shadow:0 0 0 3px #1472cc;border-radius:5px}
 .palettePreview.allowed{outline:2px dashed #087957;background:#e1fff3}
 .palettePreview.blocked{outline:2px dashed #b91c1c;background:#fee2e2;opacity:.65}
 @media print{.palettePreview{display:none}}
@@ -243,7 +245,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 <hr>
 <div id="manual" hidden>
 <div class="row"><select id="sheet" aria-label="Folha"></select><button id="newSheet">+ Folha</button><button id="dropSheet">Excluir folha</button></div>
-<p><strong>Arraste um símbolo para a folha</strong> para criar um bloco. Clique para trocar o símbolo selecionado. Arraste o + para conectar caixas. Dê dois cliques para editar o texto.</p>
+<p><strong>Arraste um símbolo para a folha</strong> ou solte sobre uma seta para inserir entre duas caixas. A seta fica azul quando o encaixe está pronto. Arraste o + para conectar caixas. Dê dois cliques para editar o texto.</p>
 <div class="row"><h2 id="paletteTitle">Inserir símbolo</h2><button id="standalone">+ Avulso</button></div><div id="palette" class="symbols">
 <div id="freeDecision" class="decisionBox" hidden>
 <label>Pergunta da decisão<input id="question" maxlength="155" placeholder="Há suspeita de danos?"></label>
@@ -850,6 +852,7 @@ function route(e,boxes,reverse,decision=false,incoming){
  const port=e.port||(diagonal?'up':b.b<a.t&&!decision?'left':'');
  if(port)points=outletRoute(a,b,boxes,port,16)||points;
  if(!points)return e.port?route({...e,port:undefined},boxes,reverse,decision,incoming):'';
+ if(incoming===null)return points;
  const [[x,y],[u,v]]=points;
  const half=Math.max(12,ctx.measureText(e.tag).width/2+4);
  const tx=Math.min(636-half,Math.max(156+half,x===u?x+(x>530?-1:1)*(half+15):x+Math.sign(u-x)*(half+5)));
@@ -863,10 +866,13 @@ function route(e,boxes,reverse,decision=false,incoming){
  if(answer)return line+swapLabel(answer[0],tx,ty,e.a);
  return line+(e.tag?'<rect x="'+(tx-half)+'" y="'+(ty-12)+'" width="'+(2*half)+'" height="15" fill="white"/>'+text([e.tag],tx,ty,12,true):'');
 }
+function nodeBoxes(p){
+ return p.nodes.map(n=>{const {r,h}=geometry(n);const side=n.kind==='Mesclar'?r/2:n.kind==='Entrada / Saída'?r-6:r;
+ return {x:n.x,y:n.y,l:n.x-side,r:n.x+side-(n.kind==='Dados armazenados'?14:0),t:n.y-h/2+(n.kind==='Input Manual'?7:0),b:n.y+h/2-(n.kind==='Documento'?6:0)}});
+}
 function renderPage(p,j){
  p.nodes.forEach(bound);
- const boxes=p.nodes.map(n=>{const {r,h}=geometry(n);const side=n.kind==='Mesclar'?r/2:n.kind==='Entrada / Saída'?r-6:r;
- return {x:n.x,y:n.y,l:n.x-side,r:n.x+side-(n.kind==='Dados armazenados'?14:0),t:n.y-h/2+(n.kind==='Input Manual'?7:0),b:n.y+h/2-(n.kind==='Documento'?6:0)}});
+ const boxes=nodeBoxes(p);
  const side=(key,x,w)=>{
    let cursor=125;
    const entries=p.nodes.map((n,i)=>({i,y:n.y,lines:wrap(n[key],w,13)})).filter(o=>o.lines.length).sort((a,b)=>a.y-b.y);
@@ -881,7 +887,7 @@ function renderPage(p,j){
    return '<g transform="translate(0 '+(1280*(1-scale))+') scale(1 '+scale+')">'+entries.map(o=>text([isSE()?noteCode(p.nodes[o.i]):'('+letters(o.i).toLowerCase()+')'],x,o.start+12,12,true,'start')+text(o.lines,x,o.start+30,13,false,'start')).join('')+'</g>';
  };
  const incoming=boxes.map(()=>new Set());
- return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão',incoming[e.b])).join('')+p.nodes.map((n,i)=>symbol(n,i,j,incoming[i])).join('');
+ return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map((e,k)=>'<g data-edge="'+k+'">'+route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão',incoming[e.b])+'</g>').join('')+p.nodes.map((n,i)=>symbol(n,i,j,incoming[i])).join('');
 }
 let pickingTag='';
 function cancelPick(){
@@ -1055,6 +1061,120 @@ for(const [id,k] of Object.entries(props)){
    el('pick').options[pick].text=letters(pick)+'. '+(n.label||symbols[n.kind]);draw();persist();
  };
 }
+// Captura a linha desenhada antes do arraste, para o próprio bloco não desviar a seta.
+function snapLines(p){
+ const boxes=nodeBoxes(p);
+ return p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(r=>r.a===e.b&&r.b===e.a),p.nodes[e.a].kind==='Decisão',null)||[]);
+}
+function nearEdge(p,lines,x,y,skip=-1){
+ if(p.nodes.some((m,i)=>i!==skip&&Math.abs(m.x-x)<geometry(m).r-1&&Math.abs(m.y-y)<geometry(m).h/2-1))return -1;
+ let best=17,id=-1;
+ lines.forEach((pts,k)=>{
+   const edge=p.edges[k];
+   if(edge.a===skip||edge.b===skip)return;
+   for(let i=1;i<pts.length;i++){
+     const [a,b]=pts[i-1],[u,v]=pts[i];
+     const dx=Math.max(0,Math.min(a,u)-x,x-Math.max(a,u));
+     const dy=Math.max(0,Math.min(b,v)-y,y-Math.max(b,v));
+     const dist=Math.hypot(dx,dy);
+     if(dist<best){id=k;best=dist}
+   }
+ });
+ return id;
+}
+function snapPlan(original,k,node,existing=-1){
+ const p=structuredClone(original),e=p.edges[k];
+ const id=existing<0?p.nodes.push({...node})-1:existing;
+ const n=p.nodes[id],a=p.nodes[e.a],b=p.nodes[e.b];
+ if(existing>=0){
+   const outs=p.edges.filter(t=>t.a===id);
+   if(outs.length>1||outs.some(t=>t.tag||t.b!==e.b))return null;
+   p.edges=p.edges.filter(t=>t.a!==id&&!(t.a===e.a&&t.b===id&&!t.tag));
+ }
+ const upper=a.y<=b.y?a:b,lower=upper===a?b:a;
+ const sideways=Math.abs(a.y-b.y)<(geometry(a).h+geometry(b).h)/2+12;
+ const template=sideways?b:isBox(upper)?upper:lower;
+ if(isBox(n)&&isBox(template)){
+   n.w=template.w;n.equalHeight=Math.max(geometry(n).h,geometry(template).h);
+ }
+ const height=geometry(n).h;
+ const anchor=sideways?b:lower;
+ const top=sideways?b.y-geometry(b).h/2:upper.y+geometry(upper).h/2;
+ const bottom=anchor.y-geometry(anchor).h/2;
+ const gap=sideways?44:Math.max(30,Math.min(54,Math.round(bottom-top)));
+ const orig=p.nodes.map(m=>({x:m.x,y:m.y}));
+ const axis=sideways?b.x:Math.abs(a.x-b.x)<32?upper.x:lower.x;
+ // Desloca as linhas inferiores em conjunto, preservando os ramos laterais.
+ const below=p.nodes.filter(m=>m!==n&&m!==a&&m!==b&&m.y>=anchor.y-6&&(!sideways||Math.abs(m.x-anchor.x)<48));
+ below.push(anchor);
+ let ok=false;
+ for(const space of [gap,36,26,18]){
+   const shift=Math.max(0,top+height+space*(sideways?1:2)-bottom);
+   p.nodes.forEach((m,i)=>Object.assign(m,orig[i]));
+   // Primeiro aproveita as folgas até o rodapé, sem mover as etapas anteriores.
+   const last=Math.max(...below.map(m=>m.y+geometry(m).h/2));
+   const overflow=Math.max(0,last+shift-1274);
+   const span=Math.max(1,...below.map(m=>m.y-anchor.y));
+   const start=anchor.y;
+   for(const m of below)m.y+=shift-Math.round(overflow*Math.max(0,m.y-start)/span);
+   n.x=axis;n.y=top+height/2+(sideways?0:space);
+   if(!sideways&&Math.abs(upper.x-lower.x)<32){
+     for(const m of below)if(Math.abs(m.x-axis)<12||m===lower)m.x=axis;
+   }
+   bound(n);
+   if(fits(p.nodes,[n,...below])){ok=true;break}
+ }
+ if(!ok&&!sideways&&Math.abs(a.x-b.x)<32){
+   // Quando a folha está cheia, redistribui só a coluna atingida.
+   p.nodes.forEach((m,i)=>Object.assign(m,orig[i]));
+   n.x=axis;n.y=(upper.y+lower.y)/2;
+   const col=p.nodes.filter(m=>Math.abs(m.x-axis)<32).sort((l,r)=>l.y-r.y);
+   const room=1151-col.reduce((s,m)=>s+geometry(m).h,0);
+   const space=Math.min(42,Math.floor(room/(col.length-1)));
+   if(space>=18){
+     let y=123;
+     for(const m of col){m.x=axis;m.y=y+geometry(m).h/2;y+=geometry(m).h+space}
+     ok=fits(p.nodes,col);
+   }
+ }
+ if(!ok)return null;
+ p.edges.push({a:id,b:e.b,tag:n.kind==='Decisão'?'Sim':''});
+ e.b=id;
+ return {page:p,id,node:n};
+}
+function markSnap(svg,k){
+ svg?.querySelector('.snapLine')?.classList.remove('snapLine');
+ if(k>=0)svg?.querySelector('[data-edge="'+k+'"]')?.classList.add('snapLine');
+}
+function alignNear(n,nodes){
+ const closest=(axis)=>nodes.filter(m=>m!==n&&Math.abs(m[axis]-n[axis])<=12).sort((a,b)=>Math.abs(a[axis]-n[axis])-Math.abs(b[axis]-n[axis]))[0];
+ for(const key of ['x','y']){
+   const m=closest(key);
+   if(m)n[key]=m[key];
+ }
+ bound(n);
+}
+// Uma ponta de retorno sem conteúdo pode virar ligação direta, com confirmação.
+function joinEnd(d){
+ const p=pageNow(),n=current();
+ const target=p.nodes.findIndex((m,i)=>i!==pick&&Math.abs(m.x-n.x)<geometry(m).r*.7&&Math.abs(m.y-n.y)<geometry(m).h*.45);
+ if(target<0)return false;
+ const ins=p.edges.filter(e=>e.b===pick);
+ const blank=!n.label.trim()&&!n.person&&!n.remarks&&!n.roleIds?.length&&!n.noteRef&&!n.boxRef;
+ if(blank&&ins.length===1&&ins[0].a!==target&&!p.edges.some(e=>e.a===pick)){
+   const dest=p.nodes[target];
+   if(confirm('Conectar diretamente a “'+(dest.label||symbols[dest.kind])+'” e remover o bloco vazio que você arrastou?')){
+     ins[0].b=target;
+     p.nodes.splice(pick,1);
+     for(const e of p.edges){if(e.a>pick)e.a--;if(e.b>pick)e.b--}
+     pick=target-(target>pick);
+     return true;
+   }
+ }
+ doc.free[sheet]=d.original;
+ return true;
+}
+
 // Arrastar da paleta cria um bloco independente. Um clique continua editando a seleção.
 let paletteDrag=null;
 function attachPaletteDrag(button,kind){
@@ -1075,7 +1195,7 @@ function attachPaletteDrag(button,kind){
    if(!d.preview){
      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
      suppressClick=true;
-     d.pages=doc.free||freePages();
+     d.pages=doc.free||freePages();d.lines=[];
      d.node=freeNode(kind,'',0,0,kind==='Conector'?84:kind==='Início / Fim'?126:164);
      const {r,h}=geometry(d.node);
      d.preview=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -1097,7 +1217,8 @@ function attachPaletteDrag(button,kind){
    snapshot();
    doc.free=d.pages;
    sheet=d.sheet;
-   pick=pageNow().nodes.push(d.node)-1;
+   if(d.snap){doc.free[sheet]=d.snap.page;pick=d.snap.id}
+   else pick=pageNow().nodes.push(d.node)-1;
    refresh();
  };
  button.onpointercancel=button.onlostpointercapture=e=>{
@@ -1109,14 +1230,22 @@ function locatePaletteDrop(d){
  const svg=document.elementFromPoint(x,y)?.closest('svg[data-page]');
  const matrix=svg?.getScreenCTM();
  let screen={x,y};
- d.valid=false;
+ d.valid=false;d.snap=null;
+ markSnap(d.svg,-1);d.svg=svg;
+ preview.classList.remove('snapped');
  if(matrix){
    const pt=new DOMPoint(x,y).matrixTransform(matrix.inverse());
    d.sheet=Number(svg.dataset.page);
    node.x=Math.round(pt.x);node.y=Math.round(pt.y);
-   bound(node);
-   screen=new DOMPoint(node.x,node.y).matrixTransform(matrix);
-   d.valid=pt.x>=152&&pt.x<=640&&pt.y>=112&&pt.y<=1289&&!d.pages[d.sheet].nodes.some(m=>collides(node,m));
+   const page=d.pages[d.sheet];
+   const k=nearEdge(page,d.lines[d.sheet]??=snapLines(page),pt.x,pt.y);
+   if(k>=0)d.snap=snapPlan(page,k,node);
+   if(d.snap){
+     markSnap(svg,k);preview.classList.add('snapped');
+   }else alignNear(node,page.nodes);
+   const pos=d.snap?.node||node;
+   screen=new DOMPoint(pos.x,pos.y).matrixTransform(matrix);
+   d.valid=pt.x>=152&&pt.x<=640&&pt.y>=112&&pt.y<=1289&&(k>=0?!!d.snap:!page.nodes.some(m=>collides(node,m)));
  }
  preview.style.width=preview.viewBox.baseVal.width*(matrix?.a||0.72)+'px';
  preview.style.left=screen.x+'px';preview.style.top=screen.y+'px';
@@ -1137,6 +1266,7 @@ function locatePaletteDrop(d){
 function cancelPaletteDrag(){
  if(!paletteDrag)return;
  cancelAnimationFrame(paletteDrag.frame);
+ markSnap(paletteDrag.svg,-1);
  paletteDrag.preview?.remove();
  paletteDrag=null;
  document.body.classList.remove('draggingSymbol');
@@ -1684,6 +1814,7 @@ function beginWire(button,event,kind='',tag=''){
 function clearWire(){
  const w=wire;
  wire=null;
+ markSnap(w?.svg,-1);
  w?.layer.remove();
  w?.target?.classList.remove('wireTarget');
  canvas.classList.remove('wiring');
@@ -1704,8 +1835,15 @@ function wirePoint(e){
  w.valid=target?target!==own:x>=152&&x<=640&&y>=112&&y<=1289&&document.elementFromPoint(e.clientX,e.clientY)?.closest('svg')===w.svg;
  target?.classList.toggle('wireTarget',w.valid);
  const n=freeNode(w.kind||'Atividade','',Math.round(x),Math.round(y),w.kind==='Conector'?84:w.kind==='Início / Fim'?126:164);
+ const p=doc.free?.[+w.svg.dataset.page];
+ w.edge=-1;
+ if(p&&!target){
+   w.edge=nearEdge(p,w.lines??=snapLines(p),x,y);
+   if(w.edge<0)alignNear(n,p.nodes);
+ }
+ markSnap(w.svg,w.edge);
  bound(n);w.node=n;
- if(!target&&doc.free&&w.kind&&doc.free[+w.svg.dataset.page].nodes.some(m=>collides(n,m)))w.valid=false;
+ if(!target&&p&&w.kind&&w.edge<0&&p.nodes.some(m=>collides(n,m)))w.valid=false;
  const c=w.valid?'#087957':'#be3036';
  const {x:a,y:b}=w.start,vertical=['up','down'].includes(w.button.dataset.dir);
  const path=vertical?'V'+y+'H'+x:'H'+x+'V'+y;
@@ -1734,6 +1872,17 @@ function placeWire(w,kind,tag){
  const decision=base.kind==='Decisão';
  const previous=decision?p.edges.find(e=>e.a===a&&e.tag===tag):p.edges.find(e=>e.a===a&&e.b===b);
  const n=freeNode(kind,'',w.node.x,w.node.y,kind==='Conector'?84:kind==='Início / Fim'?126:164);
+ if(!w.target&&w.edge>=0){
+   const plan=snapPlan(p,w.edge,n);
+   if(!plan){alert('Não há espaço para encaixar o símbolo nesta folha.');return}
+   if(p.edges[w.edge].a!==a){
+     const branch=decision&&plan.page.edges.find(t=>t.a===a&&t.tag===tag);
+     if(branch){branch.b=plan.id;branch.port=dir}
+     else plan.page.edges.push({a,b:plan.id,tag,port:dir});
+   }
+   snapshot();sheet=j;pick=plan.id;doc.free[j]=plan.page;
+   commitFree();return;
+ }
  if(!w.target){
    bound(n);
    if(p.nodes.some(m=>collides(n,m))){
@@ -1838,15 +1987,19 @@ canvas.onpointermove=e=>{
    if(drag.autoIndex!==undefined){
      selected=drag.autoIndex;convert();drag.left=current().x;drag.top=current().y;
    }else snapshot();
+   drag.original=structuredClone(pageNow());drag.lines=snapLines(drag.original);
    lastTap=null;drag.moved=true;
  }
  const n=current();
  n.x=Math.round(drag.left+dx*drag.scale);n.y=Math.round(drag.top+dy*drag.scale);
- for(const m of pageNow().nodes)if(m!==n){
-   if(Math.abs(m.x-n.x)<5)n.x=m.x;
-   if(Math.abs(m.y-n.y)<5)n.y=m.y;
- }
+ const svg=canvas.querySelector('svg[data-page="'+sheet+'"]');
+ const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+ const k=nearEdge(drag.original,drag.lines,pt.x,pt.y,pick);
+ drag.snap=k>=0?snapPlan(drag.original,k,n,pick):null;
+ if(drag.snap)Object.assign(n,{x:drag.snap.node.x,y:drag.snap.node.y});
+ else alignNear(n,pageNow().nodes);
  draw();
+ if(drag.snap)markSnap(canvas.querySelector('svg[data-page="'+sheet+'"]'),k);
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
  if(wire?.id===e.pointerId){
@@ -1865,7 +2018,13 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
      edit(drag.autoIndex,false);el('branches').closest('details').open=true;
      el('branches').scrollIntoView({block:'nearest'});
    }
-   drag=null;persist();
+   const finished=drag;drag=null;
+   if(finished.moved){
+     if(e.type!=='pointerup')doc.free[sheet]=finished.original;
+     else if(finished.snap)doc.free[sheet]=finished.snap.page;
+     else joinEnd(finished);
+     commitFree();
+   }else persist();
  }
 };
 
