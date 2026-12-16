@@ -149,10 +149,22 @@ dialog::backdrop{background:#14213666}
 #symbolDialog.compact small{display:none}
 @media(max-width:580px){#symbolDialog{padding:12px}#symbolGrid button{padding:6px 4px;gap:4px;font-size:12px}#symbolGrid svg{width:28px}#symbolDialog:not(.compact) #symbolGrid{grid-template-columns:1fr}}
 #symbolGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-#connectExisting:not([hidden]){display:flex;align-items:flex-end;gap:8px;margin:10px 0 15px;padding-bottom:12px;border-bottom:1px solid #dae2ec}
+#connectExisting:not([hidden]){display:flex;align-items:flex-end;gap:8px;min-width:0;flex:1}
 #connectExisting label{min-width:0;flex:1;margin:0}
 #makeConnection{background:#16599b;color:white}
-#cancelPicker{width:100%}
+label[hidden],#connectExisting[hidden]{display:none}
+.pickerLinks,.pickerFooter{display:flex;align-items:end;gap:10px}
+#exitLabel{margin:0;flex:none}
+.pickerLinks:has(> :not([hidden])){margin-bottom:12px}
+.pickerFooter{align-items:center;justify-content:space-between;margin-top:10px}
+.pickerFooter p{margin:0}
+@media(min-width:760px) and (max-height:820px){
+ #symbolDialog{padding:14px 18px;width:min(800px,96vw)}
+ #symbolGrid button{padding:4px 8px;line-height:1.25}
+ #symbolGrid small{margin-top:1px}
+ #symbolDialog .guideHeading{margin-bottom:7px}
+}
+@media(max-width:580px){.pickerLinks{display:block}#exitLabel{margin-bottom:8px}}
 [data-move]{touch-action:none;cursor:grab;user-select:none}
 [data-op]{user-select:none}
 </style>
@@ -167,14 +179,13 @@ dialog::backdrop{background:#14213666}
 </nav>
 <dialog id="symbolDialog" aria-labelledby="symbolTitle">
 <div class="guideHeading"><h2 id="symbolTitle">Escolha o símbolo</h2><button class="explainToggle" id="pickerSwitch"></button></div>
-<label id="exitLabel">Saída da decisão<select id="exitTag"><option>Sim</option><option>Não</option></select></label>
+<div class="pickerLinks"><label id="exitLabel">Saída da decisão<select id="exitTag"><option>Sim</option><option>Não</option></select></label>
 <div id="connectExisting">
 <label>Conectar a bloco existente<select id="destNode"></select></label>
 <button id="makeConnection">Conectar</button>
-</div>
+</div></div>
 <div id="symbolGrid" class="symbols"></div>
-<p id="pickerHelp"></p>
-<button id="cancelPicker">Cancelar</button>
+<div class="pickerFooter"><p id="pickerHelp"></p><button id="cancelPicker">Cancelar</button></div>
 </dialog>
 <dialog id="startFlow" aria-labelledby="startHeading">
 <h2 id="startHeading">Como deseja começar?</h2>
@@ -1078,16 +1089,16 @@ el('returnTo').onchange=ev=>{
 el('link').onclick=()=>{cancelPick();textMode(false);linking=!linking;el('preview').classList.toggle('picking',linking);el('link').textContent=linking?'Cancelar ligação':'Conectar'};
 const tips={
  'Início / Fim':'Marca onde o fluxo começa ou termina.',
- 'Atividade':'Representa uma tarefa executada no processo, como conferir uma embalagem.',
- 'Decisão':'Faz uma pergunta e separa os caminhos conforme a resposta, Sim ou Não.',
- 'Entrada / Saída':'Indica informações que entram no processo ou resultados que saem dele.',
- 'Documento':'Representa um documento usado ou gerado na etapa, como uma lista de peças.',
- 'Display':'Mostra informações exibidas em uma tela para consulta do operador.',
- 'Arquivo lateral':'Indica dados de acesso direto, como um registro localizado por código.',
+ 'Atividade':'Indica uma tarefa, como conferir uma embalagem.',
+ 'Decisão':'Separa o fluxo em dois caminhos conforme a resposta, Sim ou Não.',
+ 'Entrada / Saída':'Mostra os dados recebidos ou gerados na etapa.',
+ 'Documento':'Indica um documento usado ou gerado, como uma lista de peças.',
+ 'Display':'Mostra os dados exibidos na tela do operador.',
+ 'Arquivo lateral':'Permite localizar um registro diretamente pelo código.',
  'Dados armazenados':'Indica informações guardadas para uso posterior.',
- 'Conector':'Liga partes do fluxo. Repita a mesma letra onde o fluxo continua.',
- 'Banco de dados':'Representa uma base organizada de registros para consulta ou atualização.',
- 'Input Manual':'Indica dados digitados por uma pessoa, como o número de um lote.',
+ 'Conector':'Liga trechos do fluxo identificados pela mesma letra.',
+ 'Banco de dados':'Indica onde consultar ou atualizar registros organizados.',
+ 'Input Manual':'Indica digitação manual, como o número de um lote.',
  'Mesclar':'Reúne dois ou mais caminhos em uma única sequência.',
  'Subprocesso':'Representa um conjunto de etapas detalhado em outro fluxo.',
  'Nota':'Acrescenta uma orientação ou comentário à atividade.'
@@ -1258,7 +1269,7 @@ function chooseSymbol(button,change=false){
  }
  if(p)p.nodes.forEach((n,k)=>{if(k!==i)el('destNode').add(new Option(letters(k)+' · '+(n.label||symbols[n.kind]),k))});
  el('makeConnection').disabled=true;
- el('pickerHelp').textContent=!change&&!decision?'Escolha um destino existente para ligar ou um símbolo para inserir.':change?'O texto e as ligações serão mantidos.':decision?'Se a saída já estiver ligada, o novo símbolo entra entre a decisão e o destino.':'Arraste o losango para posicioná-lo. Use o + para ligar as saídas.';
+ el('pickerHelp').textContent=change?'O texto e as ligações serão mantidos.':decision?'Se a saída já estiver ligada, o novo símbolo entra antes do destino.':el('connectExisting').hidden?'Escolha o símbolo a inserir.':'Escolha um símbolo ou conecte a um bloco existente.';
  el('symbolDialog').showModal();
  el('symbolDialog').scrollTop=0;
 }
