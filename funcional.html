@@ -2724,7 +2724,11 @@ function startPart(ev,el,j,kind,data){
 }
 function startSegment(ev,line){
  const j=+line.ownerSVGElement.dataset.page,p=doc.free[j],k=+line.dataset.edge;
- const pts=snapLines(p)[k],pt=pagePoint(ev,line.ownerSVGElement);
+ const pts=snapLines(p)[k].slice(),pt=pagePoint(ev,line.ownerSVGElement);
+ // Una trechos colineares antes de deslocar a linha para não formar diagonais.
+ for(let i=pts.length-2;i>0;i--){
+   if([0,1].some(a=>pts[i-1][a]===pts[i][a]&&pts[i][a]===pts[i+1][a]))pts.splice(i,1);
+ }
  if(!pts.length)return false;
  if(precise&&[pts[0],pts.at(-1)].some(([x,y])=>Math.hypot(x-pt.x,y-pt.y)<12))return false;
  let index=-1,best=9,axis;
@@ -2785,7 +2789,26 @@ canvas.addEventListener('pointermove',ev=>{
  const pt=pagePoint(ev,d.svg);
  if(!d.moved&&Math.hypot(pt.x-d.start.x,pt.y-d.start.y)<4)return;
  d.moved=true;
- if(d.kind==='note')return dragNote(d,pt);
+ if(d.kind==='note'){
+   dragNote(d,pt);
+   d.pointer={clientX:ev.clientX,clientY:ev.clientY};
+   const pane=d.svg.closest('section');
+   if(pane&&!d.frame){
+     const follow=()=>{
+       d.frame=0;
+       if(movingPart!==d||!d.svg.isConnected)return;
+       const r=pane.getBoundingClientRect(),y=d.pointer.clientY;
+       const dy=y<r.top+25?-8:y>r.bottom-25?8:0;
+       if(!dy||dy<0&&d.y<=122||dy>0&&d.y>=1280-d.el.getBBox().height*d.zoom-1)return;
+       const before=pane.scrollTop;pane.scrollTop+=dy;
+       if(before===pane.scrollTop)return;
+       dragNote(d,pagePoint(d.pointer,d.svg));
+       d.frame=requestAnimationFrame(follow);
+     };
+     d.frame=requestAnimationFrame(follow);
+   }
+   return;
+ }
  d.line=shiftSegment(d,pt);
  d.el.querySelector('.edgeInk').setAttribute('d','M'+d.line.map(p=>p.join(' ')).join('L'));
  d.el.classList.add('movingEdge');
@@ -2806,10 +2829,13 @@ function finishPart(ev){
      return {item:noteItem(el,d.j),y:Math.round(box.top*inv.d+inv.f),h:box.height*inv.d};
    });
    const h=d.el.querySelector('rect').getBoundingClientRect().height*inv.d;
-   const i=rows.findIndex(r=>r.y+r.h/2>d.y+h/2);
-   const at=i<0?rows.length:i;
+   const at=[...d.svg.querySelectorAll('[data-note-row]')].indexOf(d.group);
    rows.splice(at,0,{item:noteItem(d.el,d.j),y:d.y,h});
    for(let k=at-1;k>=0;k--)rows[k].y=Math.min(rows[k].y,rows[k+1].y-rows[k].h-7);
+   // Preserve o espaço já aberto antes de mover uma nota vizinha.
+   for(let k=at+1;k<rows.length;k++)rows[k].y=Math.max(rows[k].y,rows[k-1].y+rows[k-1].h+7);
+   let limit=1280;
+   for(const r of [...rows].reverse()){r.y=Math.min(r.y,limit-r.h);limit=r.y-7}
    for(let k=0;k<rows.length;k++){
      const r=rows[k];
      r.y=Math.max(r.y,k?rows[k-1].y+rows[k-1].h+7:122);
