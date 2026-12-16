@@ -1,5 +1,5 @@
 // Revisão local, sem escrita no documento. Cada editor fornece seus próprios nós e ligações.
-function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
+function openProcessReview({bpmn=false,nodes,links,notes=[],locate},inspect=false){
  const mode=bpmn?'BPMN':'Funcional';
  const byId=new Map(nodes.map(n=>[n.id,n]));
  const starts=nodes.filter(n=>n.start),ends=nodes.filter(n=>n.end);
@@ -50,6 +50,7 @@ function openProcessReview({bpmn=false,nodes,links,notes=[],locate}){
        warn(n,'Sobreposição com “'+nodes[j].name+'”. Afaste uma das caixas.');
    }
  }
+ if(inspect)return {nodes,links,notes,locate,starts,ends};
  const lessons=[
  [
  ['Desenhe o caminho normal','Comece pelo fato que dispara o processo. Escreva a ação, quem a executa e o resultado. No transbordo, siga a lista de prioridades até a atualização do saldo.'],
