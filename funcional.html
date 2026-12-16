@@ -220,6 +220,7 @@ dialog::backdrop{background:#14213666}
 <div class="row"><button id="west">← Esquerda</button><button id="center">Centro</button><button id="east">Direita →</button></div>
 <hr>
 <div class="row"><input id="tag" placeholder="Sim, Não…" maxlength="16" aria-label="Texto da seta"><button class="primary" id="link">Conectar</button></div>
+<label id="returnRow">Voltar para<select id="returnTo"></select></label>
 <div id="links"></div>
 <label>Responsável<input id="person" maxlength="100"></label>
 <label>Observações<textarea id="remarks" maxlength="520"></textarea></label>
@@ -252,7 +253,8 @@ dialog::backdrop{background:#14213666}
 'use strict';
 const el=id=>document.getElementById(id);
 const demo=new URLSearchParams(location.search).get('modelo')==='transbordo';
-const sandboxDemo=demo&&new URLSearchParams(location.search).get('teste')==='1';
+const returnDemo=new URLSearchParams(location.search).get('modelo')==='retorno';
+const sandboxDemo=returnDemo||demo&&new URLSearchParams(location.search).get('teste')==='1';
 const key=demo?'unimap.transbordo.preview.v1':'unimap.functional.v1';
 const step=(name='',owner='',notes='',type='Atividade',yes='',no='',page=false)=>({name,owner,notes,type,yes,no,page});
 const fresh=()=>({title:'Novo processo',code:'',rev:'',steps:[step()]});
@@ -301,7 +303,7 @@ function parse(raw){
  return d;
 }
 function persist(){
- if(sandboxDemo){el('status').textContent='Teste de transbordo · sem gravação automática';return}
+ if(sandboxDemo){el('status').textContent='Exemplo · sem gravação automática';return}
  try{localStorage.setItem(key,JSON.stringify(doc));el('status').textContent='Rascunho salvo neste navegador'}
  catch{el('status').textContent='Salve em arquivo para guardar as alterações'}
 }
@@ -690,12 +692,12 @@ function glyph(n,icon=false){
  const dy={'Banco de dados':5,'Documento':-5,'Input Manual':6,'Mesclar':-h*.27}[n.kind]||0;
  return shape+text(lines,dx,5-(lines.length-1)*8.5+dy,13);
 }
-function symbol(n,i,j){
+function symbol(n,i,j,incoming){
  const {r,h}=geometry(n),b=h/2;
  return `<g data-tip="${n.kind}" data-node="${i}" data-sheet="${j}" transform="translate(${n.x} ${n.y})">
  <rect x="${-r-3}" y="${-b-3}" width="${2*r+6}" height="${h+6}" fill="none" pointer-events="all" class="${j===sheet&&i===pick?'chosen':''}"/>
  ${glyph(n)}
- ${actions(0,0,r,b)}
+ ${actions(0,0,r,b,'',incoming)}
  ${isSE()?boxRefs(n,-r,-b-5,2*r):n.person||n.remarks?text(['('+letters(i).toLowerCase()+')'],r-10,-b-5,11,true):''}</g>`;
 }
 // Compara rotas ortogonais, penalizando curvas e passagens pelo interior dos blocos.
@@ -715,7 +717,9 @@ function outletRoute(a,b,boxes,port,pad=17){
      cost+=Math.abs(u-x)+Math.abs(v-y);
      if(i>1){
        const [l,t]=path[i-2];
-       if((x-l)*(u-x)+(y-t)*(v-y)<0)return;
+       const dot=(x-l)*(u-x)+(y-t)*(v-y);
+       if(dot<0)return;
+       if(dot===0)cost+=12;
      }
      for(const z of boxes)if(Math.max(x,u)>z.l&&Math.min(x,u)<z.r&&Math.max(y,v)>z.t&&Math.min(y,v)<z.b)cost+=100000;
    }
@@ -734,7 +738,7 @@ function outletRoute(a,b,boxes,port,pad=17){
  return score<100000?best:null;
 }
 
-function route(e,boxes,reverse,decision=false){
+function route(e,boxes,reverse,decision=false,incoming){
  const a=boxes[e.a],b=boxes[e.b];
  let best=Infinity,points;
  function test(p){
@@ -782,13 +786,17 @@ function route(e,boxes,reverse,decision=false){
      test([[a.x,y],[a.x,out],[into,out],[into,b.y],[x,b.y]]);
    }
  }
- if(e.port)points=outletRoute(a,b,boxes,e.port,16)||points;
- if(!points)return e.port?route({...e,port:undefined},boxes,reverse,decision):'';
+ // Em um retorno lateral, subir primeiro evita refazer a seta que entra na atividade.
+ const diagonal=b.b<a.t&&(a.l>b.r||a.r<b.l);
+ const port=e.port||(diagonal?'up':b.b<a.t&&!decision?'left':'');
+ if(port)points=outletRoute(a,b,boxes,port,16)||points;
+ if(!points)return e.port?route({...e,port:undefined},boxes,reverse,decision,incoming):'';
  const [[x,y],[u,v]]=points;
  const half=Math.max(12,ctx.measureText(e.tag).width/2+4);
  const tx=Math.min(636-half,Math.max(156+half,x===u?x+(x>530?-1:1)*(half+15):x+Math.sign(u-x)*(half+5)));
  const ty=y===v?y+23:y+Math.sign(v-y)*16+4;
  const [txEnd,tyEnd]=points.at(-1),[px,py]=points.at(-2);
+ incoming.add(txEnd===px?(py<tyEnd?'up':'down'):(px<txEnd?'left':'right'));
  const angle=Math.atan2(tyEnd-py,txEnd-px)*180/Math.PI;
  const arrow=`<path transform="translate(${txEnd} ${tyEnd}) rotate(${angle})" d="M0 0L-9 -4V4Z" fill="#283745"/>`;
  const line=path('M'+points.map(p=>p.join(' ')).join('L'))+arrow;
@@ -813,7 +821,8 @@ function renderPage(p,j){
    const scale=limit<125?1155/(1280-limit):1;
    return '<g transform="translate(0 '+(1280*(1-scale))+') scale(1 '+scale+')">'+entries.map(o=>text([isSE()?noteCode(p.nodes[o.i]):'('+letters(o.i).toLowerCase()+')'],x,o.start+12,12,true,'start')+text(o.lines,x,o.start+30,13,false,'start')).join('')+'</g>';
  };
- return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão')).join('')+p.nodes.map((n,i)=>symbol(n,i,j)).join('');
+ const incoming=boxes.map(()=>new Set());
+ return (isSE()?'':side('person',12,128))+side('remarks',653,226)+p.edges.map(e=>route(e,boxes,e.a>e.b&&p.edges.some(back=>back.b===e.a&&back.a===e.b),p.nodes[e.a].kind==='Decisão',incoming[e.b])).join('')+p.nodes.map((n,i)=>symbol(n,i,j,incoming[i])).join('');
 }
 let pickingTag='';
 function cancelPick(){
@@ -839,11 +848,14 @@ function syncFree(){
  showDecision();
  if(n){
    for(const [id,k] of Object.entries(props))el(id).value=n[k];
+   const above=p.nodes.map((m,i)=>({m,i})).filter(({m})=>m.y<n.y).sort((a,b)=>a.m.y-b.m.y);
+   el('returnRow').hidden=n.kind==='Decisão'||!above.length;
+   el('returnTo').replaceChildren(new Option('Escolha uma caixa acima…',''),...above.map(({m,i})=>new Option(letters(i)+' · '+(m.label||symbols[m.kind]),i)));
    el('links').replaceChildren();
    p.edges.forEach((e,i)=>{
      if(e.a!==pick)return;
      const b=document.createElement('button');
-     b.textContent=(e.tag||'Seta')+' → '+letters(e.b)+'   ×';
+     b.textContent=(e.tag||'Seta')+' → '+letters(e.b)+' · '+(p.nodes[e.b].label||symbols[p.nodes[e.b].kind]).slice(0,30)+'   ×';
      b.title='Remover ligação';
      b.onclick=()=>{snapshot();p.edges.splice(i,1);commitFree()};
      el('links').append(b);
@@ -1027,7 +1039,17 @@ el('erase').onclick=()=>{
  pick=Math.max(0,pick-1);commitFree();
 };
 for(const [id,x] of [['west',170],['center',396],['east',622]])el(id).onclick=()=>{snapshot();current().x=x;commitFree()};
-el('link').onclick=()=>{cancelPick();linking=!linking;el('link').textContent=linking?'Cancelar ligação':'Conectar'};
+el('returnTo').onchange=ev=>{
+ if(ev.target.value==='')return;
+ const b=Number(ev.target.value),p=pageNow();
+ const existing=p.edges.find(e=>e.a===pick&&e.b===b);
+ snapshot();
+ if(existing)delete existing.port;
+ else p.edges.push({a:pick,b,tag:el('tag').value.trim()});
+ el('tag').value='';
+ commitFree();
+};
+el('link').onclick=()=>{cancelPick();textMode(false);linking=!linking;el('preview').classList.toggle('picking',linking);el('link').textContent=linking?'Cancelar ligação':'Conectar'};
 const tips={
  'Início / Fim':'Marca onde o fluxo começa ou termina.',
  'Atividade':'Representa uma tarefa executada no processo, como conferir uma embalagem.',
@@ -1068,10 +1090,14 @@ document.addEventListener('pointerout',e=>showHint(e.relatedTarget));
 document.addEventListener('focusin',e=>showHint(e.target));
 document.addEventListener('focusout',e=>showHint(e.relatedTarget));
 
-function actions(x,y,r,b,attrs=''){
+function actions(x,y,r,b,attrs='',incoming){
  const buttons=[['up',0,-b-13,'Inserir acima'],['right',r+13,0,'Inserir à direita'],['down',0,b+13,'Inserir abaixo'],['left',-r-13,0,'Inserir à esquerda'],['remove',r+13,-28,'Excluir']];
  return `<g class="tools" transform="translate(${x} ${y})" ${attrs}>`+buttons.map(([dir,dx,dy,label])=>{
    const del=dir==='remove';
+   if(incoming?.has(dir)){
+     if(dx===0)dx=-20;
+     else dy=20;
+   }
    return `<g data-op="${del?'remove':'add'}" data-dir="${dir}" tabindex="0" role="button" aria-label="${label}" transform="translate(${dx} ${dy})">
    <circle r="12.5" fill="${del?'#c72933':'#126c54'}" stroke="white" stroke-width="1.2"/>
    <path d="M-5 0H5${del?'':'M0 -5V5'}" stroke="white" stroke-width="2.4" stroke-linecap="round" pointer-events="none"/></g>`;
@@ -1192,7 +1218,7 @@ function chooseSymbol(button,change=false){
  }
  if(p)p.nodes.forEach((n,k)=>{if(k!==i)el('destNode').add(new Option(letters(k)+' · '+(n.label||symbols[n.kind]),k))});
  el('makeConnection').disabled=true;
- el('pickerHelp').textContent=change?'O texto e as ligações serão mantidos.':decision?'Se a saída já estiver ligada, o novo símbolo entra entre a decisão e o destino.':'Arraste o losango para posicioná-lo. Use o + para ligar as saídas.';
+ el('pickerHelp').textContent=!change&&!decision?'Escolha um destino existente para ligar ou um símbolo para inserir.':change?'O texto e as ligações serão mantidos.':decision?'Se a saída já estiver ligada, o novo símbolo entra entre a decisão e o destino.':'Arraste o losango para posicioná-lo. Use o + para ligar as saídas.';
  el('symbolDialog').showModal();
 }
 el('cancelPicker').onclick=()=>el('symbolDialog').close();
@@ -1698,7 +1724,14 @@ function boxRefs(item,x,y,width){
 
 if(demo)doc=sample();
 if(!sandboxDemo)try{const raw=localStorage.getItem(key);if(raw)doc=parse(raw)}catch{}
+if(returnDemo){
+ doc={...fresh(),title:'Teste de retorno',free:[{
+ nodes:[freeNode('Início / Fim','Começo / Fim',318,178),freeNode('Decisão','quanto é 1+1',297,292),freeNode('Atividade','eu não sei',505,292),freeNode('Atividade','2',297,406)],
+ edges:[{a:0,b:1,tag:''},{a:1,b:2,tag:'Não'},{a:1,b:3,tag:'Sim'},{a:2,b:0,tag:''}]
+ }]};
+ pick=2;
+}
 refresh();
-if(!demo)startMenu();
+if(!demo&&!returnDemo)startMenu();
 </script>
 </html>
