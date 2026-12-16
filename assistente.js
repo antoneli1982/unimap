@@ -9,7 +9,7 @@ Como escrever uma etapa?|nome verbo descrição texto ação boas práticas|Use 
 Como trocar de editor?|categorias voltar converter migrar compatibilidade|Salve o original antes de usar Categorias. Cada editor possui formato próprio. Para representar o mesmo processo no outro, reconstrua as etapas e confira cada ligação.|Guarde o procedimento em .unimap.json e a colaboração em .bpm. Use o mesmo código de processo nos dois.
 #G|Assistente local|Como consultar o cérebro|Abra o botão com o cérebro. A consulta usa a base instalada e os dados disponíveis no editor. Nenhum comando de ajuda grava alterações no desenho.
 Posso usar sem internet?|offline internet instalar instalação privacidade ia inteligência artificial cérebro dados local|Extraia a pasta completa do pacote e abra index.html no navegador. Mantenha os arquivos JS ao lado das páginas. O assistente pesquisa localmente, sem chave, conta ou envio das perguntas a um servidor.|Antes de sair da rede, abra o pacote, faça uma pergunta e salve uma cópia de teste. O site publicado precisa de rede para carregar do zero.
-Como faço uma pergunta?|ajuda conversar duvida pergunta exemplo perguntas|Digite uma dúvida por vez. Inclua o nome do comando e o que esperava. Clique em um assunto sugerido para detalhar. Peça “outro exemplo” após uma resposta.|Em vez de “não funciona”, pergunte “Como encaixar um processo na seta?” ou “Por que minha decisão ficou sem saída?”.
+Como faço uma pergunta?|ajuda conversar duvida pergunta exemplo perguntas|Digite uma dúvida por vez. Inclua o nome do comando e o que esperava. Clique em um assunto sugerido para detalhar. Peça “outro exemplo” ou digite “Localizar” e o nome de uma etapa para ver uma rota até ela.|Em vez de “não funciona”, pergunte “Como encaixar um processo na seta?” ou “Por que minha decisão ficou sem saída?”.
 Como pedir uma análise?|analisar fluxo diagnostico revisar erros alertas problema atual verificação|Com o modelo aberto, use Analisar fluxo. Leia a identificação da etapa e a orientação. Clique no alerta vinculado para localizar a caixa. Corrija no editor e faça nova análise.|Se uma decisão tem apenas Sim, desenhe o destino do Não e teste se o caminho chega a uma saída válida.
 O que a IA pode confirmar?|limites aprovação regra procedimento interno humano confiança|A busca compara a pergunta com assuntos conhecidos. A revisão verifica a estrutura. A ferramenta não conhece as autorizações da empresa, não executa o processo e pode interpretar uma frase de forma errada.|Uma sequência desenhada até “Liberar lote” pode estar conectada corretamente. Confirme com o dono do processo quem tem autoridade para liberar.
 #F|Fluxograma funcional|Da primeira caixa à folha A4|Use Novo / Exemplos para escolher a forma de trabalho. Antes de mudar de exemplo, salve o documento que deseja preservar.
@@ -78,7 +78,7 @@ Como alinhar os elementos?|alinhar organizar tamanho posição frente trás grad
 Como recuperar a vista?|sumiu zoom tela painel explorador localizar procurar buscar ajustar ctrl|Ctrl+1 enquadra o desenho. Ctrl+0 restaura 100%. Ctrl com a roda altera o zoom. Ctrl+F busca. Em Vista, reabra os painéis de Elementos e Propriedades.|Se o diagrama parecer vazio, ajuste a vista e confira a aba no Explorador antes de recriar os blocos.
 Como usar no celular?|celular tablet toque dispositivos tela pequena menu ferramentas|Use os botões dos painéis para abrir elementos e propriedades. Toque em um item para inserir e reposicione no desenho. Para conectar, escolha o tipo e arraste da origem ao destino. Use Seleção múltipla quando necessário.|Para revisar no celular, enquadre o diagrama e amplie uma decisão por vez. Em Ajuda, consulte os atalhos disponíveis no computador.
 #F|Excel e impressão|O que volta para o UniMap|O arquivo Excel oferece duas leituras. Uma mostra as folhas desenhadas. A outra contém as tabelas que reconstroem o fluxo.
-Como exportar o Excel?|gerar exportar excel xlsx desenho formas editar caixas setas|No funcional, use Exportar Excel. Nas abas Fluxo, selecione formas, textos do cabeçalho e setas para editar. Os objetos dobrados podem exigir ajuste manual ao mover uma caixa. Guarde a versão de origem.|Para enviar só as folhas, selecione Fluxo 1 e Fluxo 2 antes de imprimir. Não imprima a pasta inteira com as tabelas.
+Como exportar o Excel?|gerar exportar excel xlsx desenho formas editar caixas setas|No funcional, use Exportar Excel. Nas abas Fluxo, selecione formas, textos do cabeçalho e setas para editar. As setas com curvas podem exigir ajuste manual ao mover uma caixa. Guarde a versão de origem.|Para enviar só as folhas, selecione Fluxo 1 e Fluxo 2 antes de imprimir. Não imprima a pasta inteira com as tabelas.
 Como importar uma lista?|importar excel planilha xlsx lista atividades cabeçalho coluna arquivo|Use Importar Excel. Em uma lista simples .xlsx, coloque Atividade na primeira linha e uma etapa por linha abaixo. Inclua Responsável e Observações quando necessário. Comece por uma cópia pequena.|Use “Conferir pedido” e “Separar volumes” como duas linhas. Após importar, confira a ordem antes de acrescentar decisões.
 Por que a mudança do Excel sumiu?|reimportar excel desenho perdeu não atualizou ligações dados id erro importação|O importador lê as tabelas. Alterações gráficas não atualizam as células. Edite Cabeçalho, Responsáveis, Atividades e Ligações no modo livre ou Etapas no automático. Mantenha os nomes das colunas e IDs únicos por folha.|Para mudar uma seta, corrija origem, destino, lado e resposta em Ligações. Reimporte e gere outro Excel para reconstruir o desenho.
 Como gerar o PDF funcional?|imprimir pdf a4 impressão margem corte cabeçalho rodapé vertical|Use Imprimir / PDF e selecione Salvar como PDF ou a impressora. Confira A4 vertical, páginas, margens e escala. Se aparecerem URL e data do navegador, desative os cabeçalhos e rodapés de impressão.|Na prévia, leia os textos mais longos e confirme o par A entre as folhas. Compare a revisão impressa com o arquivo editável.
@@ -216,23 +216,61 @@ function diagnose(focus=false,query=''){
  if(c)btn(n,'Como usar · '+c.title,()=>answer(c));
  return;
  }
- const n=block('Análise do '+(functional?'fluxo':'diagrama ativo'),nodes.length+' elementos · '+links.length+' ligações · '+notes.length+' alertas');
- add(n,'p',report.starts.length+' inícios e '+report.ends.length+' finais identificados. '+(notes.length?'Confira os pontos abaixo.':'Nenhum alerta automático. Teste também os casos de exceção.'),'case');
+ const count=(v,one,many)=>v+' '+(v===1?one:many);
+ const jumps=links.filter(e=>functional&&String(e.a).split('/')[0]!==String(e.b).split('/')[0]).length;
+ const n=block('Análise do '+(functional?'fluxo':'diagrama ativo'),[count(nodes.length,'elemento','elementos'),count(links.length-jumps,'seta','setas'),jumps?count(jumps,'continuação entre folhas','continuações entre folhas'):'',count(notes.length,'alerta','alertas')].filter(Boolean).join(' · '));
+ add(n,'p',count(report.starts.length,'início','inícios')+' e '+count(report.ends.length,'fim','finais')+'. '+(notes.length?'Confira os pontos abaixo.':'Nenhum alerta automático. Teste também os casos de exceção.'),'case');
  const review=()=>{box.close();if(functional)reviewFunctional();else reviewBpmn()};
  btn(n,'Percorrer fluxo e ver todos os alertas',review);
  for(const a of notes.slice(0,10))if(a.n)btn(n,a.n.name+' • '+a.text,()=>goto(a.n));else add(n,'p',a.text);
  if(notes.length>10)add(n,'p','Exibindo os primeiros 10 alertas.');
  add(n,'p','A análise verifica a estrutura. Valide as regras com quem executa o processo.');
 }
+function findPath(report,target){
+ const queue=[...report.starts],parent=new Map(queue.map(n=>[n,null]));
+ for(let i=0;i<queue.length;i++){
+   const node=queue[i];
+   if(node===target){
+     const path=[];
+     for(let at=node;at;at=parent.get(at)?.prev)path.push({at,tag:parent.get(at)?.tag});
+     return path.reverse();
+   }
+   for(const edge of node.out)if(!parent.has(edge.to)){
+     parent.set(edge.to,{prev:node,tag:edge.tag});
+     queue.push(edge.to);
+   }
+ }
+ return [];
+}
+function routeHelp(q){
+ if(mode==='G'||(functional&&document.getElementById('startFlow').open))return block('Abra um desenho','Escolha o editor e abra um modelo para procurar uma etapa.');
+ const report=functional?reviewFunctional(true):reviewBpmn(true);
+ const what=clean(q).replace(/^(como chegar|caminho|localizar|buscar|procurar|encontrar)\b/,'').replace(/^(\s+(ate|para|a|ao|em|na|no|etapa|caixa|tarefa|o|de|do|da))(?=\s)/g,'').trim();
+ const words=terms(what);
+ const matches=report.nodes.filter(n=>what&&(clean(n.label)===what||(words.length&&words.every(w=>terms(n.label).includes(w)))));
+ const go=n=>{box.close();report.locate(n)};
+ function walk(target){
+   const path=findPath(report,target);
+   const n=block(target.name,path.length?'Uma rota curta a partir do início. A busca segue as setas e não avalia condições ou sincronizações.':'Não encontrei um caminho a partir de um início identificado. Confira as entradas e os conectores.');
+   if(!path.length)btn(n,'Localizar no desenho',()=>go(target));
+   path.forEach(({at,tag},i)=>btn(n,(i+1)+'. '+(tag?tag+' → ':'')+at.name,()=>go(at)));
+ }
+ if(matches.length===1)return walk(matches[0]);
+ const n=block('Procurar no desenho',matches.length?'Escolha a etapa para ver o caminho até ela.':'Digite uma parte do nome, como “Localizar conferir”.');
+ for(const m of matches.slice(0,15))btn(n,m.name,()=>walk(m));
+ if(matches.length>15)add(n,'p','Há mais resultados. Inclua outra palavra da etapa.');
+}
+
 function ask(t){
  if(!t.trim())return;
  add(log,'article',t,'user');
  const q=clean(t);
  if(/^(oi|ola|bom dia|boa tarde|ajuda|menu|guia|temas)$/.test(q))return topics();
+ if(/^(como chegar|caminho (ate|para)|localizar|buscar|procurar|encontrar)\b/.test(q))return routeHelp(t);
  if(/^(minha etapa|etapa selecionada|analisar etapa|analise a etapa|esta caixa|caixa selecionada)/.test(q))return diagnose(true,t);
  if(/^(analise|analisar|revisar|verifique|revise|diagnostico|diagnosticar|checar|verificar|erros|alertas)\b/.test(q)&&!q.includes('como'))return diagnose();
  if(last&&/^(mais|outro|exemplo|outro exemplo|mais exemplos|me de um exemplo|mais um exemplo)$/.test(q)){
- const n=block(last.title,last.example);
+ const n=block('Outras situações · '+last.sec.name);
  for(const c of last.sec.items.filter(c=>c!==last))add(n,'p',c.title+' • '+c.example,'case');return;
  }
  const results=rank(t,mode);
@@ -246,6 +284,7 @@ function ask(t){
 function reset(){
  last=null;log.replaceChildren();input.value='';
  const n=block('Como posso ajudar?','Consulte a base local ou confira o desenho aberto. As perguntas ficam nesta janela. O assistente não altera as etapas.');
+ if(mode!=='G')add(n,'p','Para seguir uma rota, escreva “Localizar” e parte do nome de uma etapa.','case');
  for(const i of mode==='B'?[40,48,52,66]:mode==='F'?[13,16,17,60]:[0,1,4,5])btn(n,cards[i].title,()=>answer(cards[i]));
 }
 const nav=get('nav');
