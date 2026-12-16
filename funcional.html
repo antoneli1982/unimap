@@ -1870,6 +1870,9 @@ function rim(n){
  if(!rimCache.has(key)){
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
    svg.innerHTML=glyph(n);
+   svg.style.cssText="position:fixed;left:-2000px;top:0;opacity:0;pointer-events:none";
+   document.body.appendChild(svg);
+   try {
    const curve=svg.firstElementChild,len=curve.getTotalLength(),steps=Math.ceil(len*2);
    const pts=[];
    for(let i=0;i<=steps;i++){
@@ -1878,6 +1881,7 @@ function rim(n){
    }
    if(rimCache.size>80)rimCache.clear();
    rimCache.set(key,pts);
+   } finally { svg.remove() }
  }
  return rimCache.get(key);
 }
