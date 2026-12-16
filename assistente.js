@@ -7,7 +7,7 @@ Qual editor escolher?|diferença bpmn funcional categoria formato escolher model
 Como começar um fluxo?|começar iniciar criar primeiro passo mapear montar|Defina o fato que inicia o trabalho, a entrega final e quem recebe essa entrega. Desenhe primeiro um caso sem exceções. Depois inclua desvios e retornos.|Do recebimento da lista até a confirmação do saldo, registre quem confere, quem movimenta e quem lança.
 Como escrever uma etapa?|nome verbo descrição texto ação boas práticas|Use verbo e objeto. Separe ações quando muda o responsável, o sistema ou a evidência. Reserve uma pergunta com resposta verificável para cada decisão.|Troque “Material” por “Contar volumes”. Se outra pessoa registra o total, crie “Registrar quantidade” na etapa seguinte.
 Como trocar de editor?|categorias voltar converter migrar compatibilidade|Salve o original antes de usar Categorias. Cada editor possui formato próprio. Para representar o mesmo processo no outro, reconstrua as etapas e confira cada ligação.|Guarde o procedimento em .unimap.json e a colaboração em .bpm. Use o mesmo código de processo nos dois.
-#G|Assistente local|Como consultar o cérebro|Abra o botão com o cérebro. A consulta usa a base instalada e os dados disponíveis no editor. Nenhum comando de ajuda grava alterações no desenho.
+#G|Assistente local|Como consultar a Dona Fluxoana|Clique no cérebro ao lado de Baixar apostila. A consulta usa a base instalada e os dados disponíveis no editor. Nenhum comando de ajuda grava alterações no desenho.
 Posso usar sem internet?|offline internet instalar instalação privacidade ia inteligência artificial cérebro dados local|Extraia a pasta completa do pacote e abra index.html no navegador. Mantenha os arquivos JS ao lado das páginas. O assistente pesquisa localmente, sem chave, conta ou envio das perguntas a um servidor.|Antes de sair da rede, abra o pacote, faça uma pergunta e salve uma cópia de teste. O site publicado precisa de rede para carregar do zero.
 Como faço uma pergunta?|ajuda conversar duvida pergunta exemplo perguntas|Digite uma dúvida por vez. Inclua o nome do comando e o que esperava. Clique em um assunto sugerido para detalhar. Peça “outro exemplo” ou digite “Localizar” e o nome de uma etapa para ver uma rota até ela.|Em vez de “não funciona”, pergunte “Como encaixar um processo na seta?” ou “Por que minha decisão ficou sem saída?”.
 Como pedir uma análise?|analisar fluxo diagnostico revisar erros alertas problema atual verificação|Com o modelo aberto, use Analisar fluxo. Leia a identificação da etapa e a orientação. Clique no alerta vinculado para localizar a caixa. Corrija no editor e faça nova análise.|Se uma decisão tem apenas Sim, desenhe o destino do Não e teste se o caminho chega a uma saída válida.
@@ -142,12 +142,13 @@ function rank(query,mode){
 }
 const functional=typeof reviewFunctional==='function', mode=functional?'F':new URLSearchParams(location.search).get('editor')==='bpmn'?'B':'G';
 const brain=document.querySelector(functional?'header b img':'#uniLogo').src;
-const host=document.createElement('div');host.style.cssText='display:contents';document.body.append(host);
+const host=document.createElement('div');host.id='uniHelp';host.style.cssText='margin-left:auto;flex:none';
+document.querySelector(functional?'body > header':mode==='B'?'#titlebar':'#categories header').append(host);
 const root=host.attachShadow({mode:'open'});
 root.innerHTML=`<style>
 *{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}
 button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #268cde;outline-offset:1px}
-#dock{position:fixed;right:17px;bottom:42px;z-index:39;display:flex;align-items:center;gap:8px}
+#dock{display:flex;align-items:center;gap:7px;white-space:nowrap}
 #pdf{display:flex;align-items:center;gap:8px;text-decoration:none;color:#123958;background:#fff;border:1px solid #acc7dc;box-shadow:0 4px 14px #10203824;border-radius:28px;padding:9px 14px;font:600 13px/1.2 "Segoe UI",sans-serif}#pdf svg{color:#b7283b}#pdf:hover{background:#edf6ff;border-color:#1472cc}#pdf small{display:block;color:#536678;font-size:11px;font-weight:400;margin-top:2px}
 #launch{display:flex;align-items:center;gap:7px;background:#0b1529;color:#fff;padding:4px 14px 4px 4px;border:1px solid #568ebf;border-radius:40px;box-shadow:0 5px 17px #0c254939;font-size:13px;font-weight:600}
 img{width:46px;height:46px;border-radius:50%;object-fit:cover}#launch:hover{border-color:#44ece7;box-shadow:0 0 0 3px #26c6da55}
@@ -164,7 +165,9 @@ h3,p{margin:0 0 8px}h3{font-size:16px}p:last-child{margin:0}.case{padding:9px 11
 article button{display:block;width:100%;text-align:left;margin-top:6px}summary{font-weight:600;padding:8px 0;cursor:pointer}
 form{border-top:1px solid #d7e4ee}input{flex:1;min-width:0;padding:10px;border-radius:9px;border:1px solid #9eb5ca;background:#fff;color:#10253e}
 form button,nav button:first-child{background:#12685e;color:white;border-color:#12685e}
-@media(max-width:700px){#dock{right:8px;bottom:52px}#launch span,#pdf span{display:none}#launch{padding:0}#pdf{padding:11px}dialog{right:2vw;bottom:2dvh}}
+#dock #pdf,#dock #launch{height:33px;box-shadow:none;font-size:12px;padding:0 11px;gap:6px;justify-content:center}
+#dock #launch{padding-left:3px}#launch img{width:29px;height:29px}#pdf svg{width:18px;height:18px}#pdf small{display:inline;font-size:10px;color:#9d2335;margin-left:5px}
+@media(max-width:900px){#dock{gap:4px}#launch span,#pdf span{display:none}#dock #launch,#dock #pdf{padding:0;width:33px}dialog{right:2vw;bottom:2dvh}}
 @media print{#dock,dialog,dialog[open]{display:none!important}}
 </style>
 <div id="dock"><a id="pdf" href="Apostila_UniMap.pdf" download="Apostila_UniMap.pdf" aria-label="Baixar apostila em PDF" title="Baixar apostila em PDF"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2h9l5 5v14H5zM14 2v6h5M12 10v7m-3-3 3 3 3-3"/></svg><span>Baixar apostila<small>PDF</small></span></a><button id="launch" title="Dona Fluxoana · IA offline" aria-label="Abrir Dona Fluxoana"><img alt=""><span>Dona Fluxoana</span></button></div>
