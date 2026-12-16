@@ -117,8 +117,8 @@ for(const row of manual.split('\n')){
 const pinsHelp={mode:'F',name:'Conexões e edição na folha',items:[]};
 sections.push(pinsHelp);
 for(const [title,keys,answer,example] of [
- ['Como adicionar blocos de observação?','novo campo texto independente observações bloco adicionar excluir remover apagar mais','Clique no + verde ao lado do texto para abrir um bloco logo abaixo. O + do cabeçalho adiciona ao final. Digite e pressione Enter. Shift + Enter quebra a linha e Esc cancela. Clique no texto para editar ou no menos vermelho para excluir. Desfazer recupera o bloco.','Crie um bloco para o turno e outro para a fonte dos dados. Eles ficam na folha sem mudar as referências das caixas.'],
- ['Como ajustar as pontas da seta?','ponta saída chegada alinhamento alinhar mover reposicionar conector seta ponto','Clique na linha. Arraste o ponto azul para mudar a saída ou o verde para mudar a chegada. Solte na borda desejada. Automático devolve o cálculo das pontas ao editor.','Se duas setas chegam juntas, mova a ponta verde de uma delas um pouco mais para o lado.'],
+ ['Como adicionar blocos de observação?','novo campo texto independente observações bloco adicionar excluir remover apagar mais arrastar alinhar mover altura','Clique no + verde ao lado do texto para abrir um bloco logo abaixo. O + do cabeçalho adiciona ao final. Digite e pressione Enter. Shift + Enter quebra a linha e Esc cancela. Clique no texto para editar. Arraste o bloco para cima ou para baixo e solte quando a guia ficar verde. O menos vermelho exclui o bloco. Desfazer recupera o texto.','Crie um bloco para o turno e outro para a fonte dos dados. Eles ficam na folha sem mudar as referências das caixas.'],
+ ['Como ajustar as pontas da seta?','ponta saída chegada alinhamento alinhar mover reposicionar conector seta ponto arrastar trecho lateral aumentar linha esticar cotovelo','Arraste o meio do trecho vertical para os lados ou o trecho horizontal para cima e para baixo. No desenho livre, clique na linha e arraste o ponto azul para mudar a saída ou o verde para mudar a chegada. Solte na borda desejada. Automático devolve o cálculo das pontas ao editor.','Se duas setas chegam juntas, mova a ponta verde de uma delas um pouco mais para o lado.'],
  ['Como ligar Sim e Não no gateway?','gateway gatway decisão sim não ligar destino','Use o + para criar um símbolo ou arraste o + até um bloco existente. Verifique as respostas do losango. Clique na linha para ajustar as pontas.','Em “Há danos?”, ligue Sim a “Segregar” e Não a “Efetuar transbordo”.'],
  ['Como remover um responsável?','excluir apagar retirar desmarcar desvincular responsável função pessoa menos','Para retirar de uma única atividade, selecione a caixa e desmarque a função na folha. O botão vermelho de menos exclui a função da lista e de todas as atividades vinculadas.','Se o Conferente só deixou de participar da coleta, desmarque a função na coleta e mantenha o cadastro.']
 ]){
@@ -140,6 +140,8 @@ function rank(query,mode){
  if(!hits)return null;
  if(c.head.length&&c.head.every(t=>q.includes(t)))score+=2;
  const preferred=(
+ use!=='B'&&q.some(t=>t.startsWith('observa'))&&q.some(t=>['mover','arrastar','alinhar','altura'].includes(t))?pinsHelp.items[0].title:
+ use!=='B'&&q.some(t=>['seta','conector','linha'].includes(t))&&q.some(t=>['mover','arrastar','alinhar','aumentar','esticar'].includes(t))?pinsHelp.items[1].title:
  use!=='B'&&q.some(t=>['gateway','gatway'].includes(t))?pinsHelp.items[2].title:
  use!=='B'&&q.some(t=>['ponta','pontas','alinhar','reposicionar'].includes(t))?pinsHelp.items[1].title:
  use!=='B'&&q.some(t=>t.startsWith('bloco')||t.startsWith('campo'))&&q.some(t=>t.startsWith('observac'))?pinsHelp.items[0].title:
@@ -186,7 +188,7 @@ form button,nav button:first-child{background:#12685e;color:white;border-color:#
 @media(max-width:900px){#dock{gap:4px}#launch span,#pdf span{display:none}#dock #launch,#dock #pdf{padding:0;width:33px}dialog{right:2vw;bottom:2dvh}}
 @media print{#dock,dialog,dialog[open]{display:none!important}}
 </style>
-<div id="dock"><a id="pdf" href="Apostila_UniMap.pdf?v=lista" download="Apostila_UniMap.pdf" aria-label="Baixar apostila em PDF" title="Baixar apostila em PDF"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2h9l5 5v14H5zM14 2v6h5M12 10v7m-3-3 3 3 3-3"/></svg><span>Baixar apostila<small>PDF</small></span></a><button id="launch" title="Dona Fluxoana · IA offline" aria-label="Abrir Dona Fluxoana"><img alt=""><span>Dona Fluxoana</span></button></div>
+<div id="dock"><a id="pdf" href="Apostila_UniMap.pdf?v=arrastar" download="Apostila_UniMap.pdf" aria-label="Baixar apostila em PDF" title="Baixar apostila em PDF"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2h9l5 5v14H5zM14 2v6h5M12 10v7m-3-3 3 3 3-3"/></svg><span>Baixar apostila<small>PDF</small></span></a><button id="launch" title="Dona Fluxoana · IA offline" aria-label="Abrir Dona Fluxoana"><img alt=""><span>Dona Fluxoana</span></button></div>
 <dialog aria-label="Dona Fluxoana"><header><img alt=""><div><strong>Dona Fluxoana</strong><small>● Offline · consulta local</small></div><button id="clear">Limpar</button><button id="close" aria-label="Fechar assistente">✕</button></header>
 <nav></nav><main role="log" aria-live="polite"></main><form><input aria-label="Pergunte à Dona Fluxoana" placeholder="Digite sua dúvida…" maxlength="360" required autocomplete="off"><button>Perguntar</button></form></dialog>`;
 const get=s=>root.querySelector(s),box=get('dialog'),log=get('main'),input=get('input');

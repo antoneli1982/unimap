@@ -103,16 +103,16 @@ function tables(d){
  if(free){
    const nodes=[],edges=[];
    d.free.forEach((p,j)=>{
-     p.nodes.forEach((m,i)=>nodes.push([j+1,letters(i),symbols[m.kind],m.label,m.person,m.remarks,...refs(m),m.x,m.y,m.w,m.equalHeight,ports[m.yesPort],ports[m.noPort]]));
-     p.edges.forEach(e=>edges.push([j+1,letters(e.a),letters(e.b),e.tag,ports[e.port],...(e.fromPin?[...e.fromPin,...e.toPin,e.straight?'Reto':'Cotovelo']:['','','','',''])]));
+     p.nodes.forEach((m,i)=>nodes.push([j+1,letters(i),symbols[m.kind],m.label,m.person,m.remarks,...refs(m),m.x,m.y,m.w,m.equalHeight,ports[m.yesPort],ports[m.noPort],m.obsY]));
+     p.edges.forEach(e=>edges.push([j+1,letters(e.a),letters(e.b),e.tag,ports[e.port],...(e.fromPin?[...e.fromPin,...e.toPin,e.straight?'Reto':'Cotovelo']:['','','','','']),e.bends?JSON.stringify(e.bends):'']));
    });
-   add('Atividades',[10,9,23,42,23,54,18,19,19,10,10,12,12,15,15],['Folha','ID','Símbolo','Atividade','Responsável','Observações','IDs das funções','Ref. caixa','Ref. observação','X','Y','Largura','Altura','Lado Sim','Lado Não'],nodes);
-   add('Ligações',[12,18,18,28,20,15,15,15,15,18],['Folha','Origem','Destino','Resposta','Lado','Saída X','Saída Y','Chegada X','Chegada Y','Traçado'],edges);
+   add('Atividades',[10,9,23,42,23,54,18,19,19,10,10,12,12,15,15,16],['Folha','ID','Símbolo','Atividade','Responsável','Observações','IDs das funções','Ref. caixa','Ref. observação','X','Y','Largura','Altura','Lado Sim','Lado Não','Y observação'],nodes);
+   add('Ligações',[12,18,18,28,20,15,15,15,15,18,30],['Folha','Origem','Destino','Resposta','Lado','Saída X','Saída Y','Chegada X','Chegada Y','Traçado','Trajeto'],edges);
  }else{
-   add('Etapas',[42,23,24,50,33,33,16,15,18,18,20],['Atividade','Símbolo','Responsável','Observações','Sim','Não','Nova folha','Invertido','IDs das funções','Ref. caixa','Ref. observação'],d.steps.map(s=>[s.name,symbols[s.type],s.owner,s.notes,s.yes,s.no,yn(s.page),yn(s.flipped),...refs(s)]));
+   add('Etapas',[42,23,24,50,33,33,16,15,18,18,20,16],['Atividade','Símbolo','Responsável','Observações','Sim','Não','Nova folha','Invertido','IDs das funções','Ref. caixa','Ref. observação','Y observação'],d.steps.map(s=>[s.name,symbols[s.type],s.owner,s.notes,s.yes,s.no,yn(s.page),yn(s.flipped),...refs(s),s.obsY]));
  }
  add('Responsáveis',[14,18,55],['ID','Referência','Função'],(cfg?.roles||[]).map(r=>[r.id,r.code,r.name]));
- if(d.blocks?.length)add('Observações',[12,72,24],['Folha','Texto','Após nota'],d.blocks.map(n=>[n.page+1,n.value,n.after??'']));
+ if(d.blocks?.length)add('Observações',[12,72,24,16],['Folha','Texto','Após nota','Y observação'],d.blocks.map(n=>[n.page+1,n.value,n.after??'',n.obsY]));
  add('Textos',[12,64,14,14],['Folha','Texto','X','Y'],(d.texts||[]).map(t=>[t.page+1,t.value,t.x,t.y]));
  add('Orientações',[27,92],['UniMap','Como editar'],[
   ['Desenho','As abas Fluxo reproduzem as folhas em A4. Clique nas formas para editar os textos. Selecione as setas para ajustar o traçado.'],
@@ -223,11 +223,14 @@ function figure(d,p,j,total,offset){
  }
  if(se)column(d.sese.roles.map((r,i)=>({text:r.name?roleCode(r,i)+' · '+r.name:'',y:125,key:'Função '+r.id})).filter(e=>e.text),10,134);
  for(const k of se?['remarks']:['person','remarks']){
-   const entries=p.nodes.map((n,i)=>({key:(k==='remarks'?'Observação ':'Função ')+letters(i),y:n.y-22,text:n[k]?ref(n,i)+'\n'+n[k]:''})).filter(e=>e.text).sort((a,b)=>a.y-b.y);
+   const entries=p.nodes.map((n,i)=>({key:(k==='remarks'?'Observação ':'Função ')+letters(i),pos:n.obsY,y:n.y-22,text:n[k]?ref(n,i)+'\n'+n[k]:''})).filter(e=>e.text).sort((a,b)=>a.y-b.y);
    if(k==='remarks'){
      entries.forEach((e,i)=>{e.order=2*i+1;e.y=122});
-     const extra=(d.blocks||[]).map((n,i)=>({key:'Bloco de observação '+(i+1),y:122,order:2*Math.min(n.after||0,entries.length),text:n.value,page:n.page})).filter(n=>Math.min(n.page,total-1)===j);
+     const extra=(d.blocks||[]).map((n,i)=>({key:'Bloco de observação '+(i+1),pos:n.obsY,y:122,order:2*Math.min(n.after||0,entries.length),text:n.value,page:n.page})).filter(n=>Math.min(n.page,total-1)===j);
      entries.push(...extra);entries.sort((a,b)=>a.order-b.order);
+     let top=122;
+     for(const e of entries){e.y=e.pos??top;top=e.y+wrap(e.text,190,13).length*17+16}
+     entries.sort((a,b)=>a.y-b.y);
    }
    column(entries,k==='remarks'?652:10,k==='remarks'?235:134);
  }
@@ -360,6 +363,7 @@ function importTables(book,title){
    const key=Object.keys(ports).find(k=>norm(ports[k])===norm(v));
    check(key,place+' · lado inválido. Use Cima, Baixo, Esquerda ou Direita.');return key;
  };
+ const heightOf=(get,place)=>get('Y observação')?{obsY:num(get('Y observação'),place,112,1280)}:{};
  const roles=new Set(),metadata=new Map();
  if(full){
    for(const {get,place} of getRows('Cabeçalho',['Campo','Valor','Chave UniMap'])){
@@ -380,10 +384,11 @@ function importTables(book,title){
    }
    if(cfg.active||roles.size||cfg.preview)d.sese=cfg;
    if(book.has('Imagem'))d.logo=book.get('Imagem').slice(1).map(r=>r[0]).join('');
-   if(book.has('Observações'))d.blocks=getRows('Observações',['Folha','Texto']).map(({get,place})=>({page:num(get('Folha'),place,1,500,true)-1,value:get('Texto',520),...(get('Após nota')?{after:num(get('Após nota'),place,0,100000,true)}:{})}));
+   if(book.has('Observações'))d.blocks=getRows('Observações',['Folha','Texto']).map(({get,place})=>({page:num(get('Folha'),place,1,500,true)-1,value:get('Texto',520),...heightOf(get,place),...(get('Após nota')?{after:num(get('Após nota'),place,0,100000,true)}:{})}));
    d.texts=getRows('Textos',['Folha','Texto','X','Y']).map(({get,place})=>({page:num(get('Folha'),place,1,500,true)-1,value:get('Texto',300),x:num(get('X'),place,0,900),y:num(get('Y'),place,-78,1290)}));
  }else d.title=title.slice(0,65);
  function references(n,get,place){
+   Object.assign(n,heightOf(get,place));
    const list=get('IDs das funções').split(/[,; ]+/).filter(Boolean).map(Number);
    for(const id of list)check(roles.has(id),place+' · ID de função não cadastrado '+id+'.');
    const boxRef=get('Ref. caixa',22),noteRef=get('Ref. observação',10);
@@ -412,6 +417,7 @@ function importTables(book,title){
        const points=['Saída X','Saída Y','Chegada X','Chegada Y'].map(k=>num(get(k),place+' · '+k,-1.1,1.1));
        edge.fromPin=points.slice(0,2);edge.toPin=points.slice(2);edge.straight=norm(get('Traçado'))==='reto';
      }
+     if(get('Trajeto'))edge.bends=JSON.parse(get('Trajeto'));
      d.free[j].edges.push(edge);
    }
    check(!d.texts.some(t=>t.page>=pages),'Confira as folhas na aba Textos.');
