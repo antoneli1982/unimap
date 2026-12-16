@@ -114,6 +114,8 @@ function tables(d){
  add('Responsáveis',[14,18,55],['ID','Referência','Função'],(cfg?.roles||[]).map(r=>[r.id,r.code,r.name]));
  add('Textos',[12,64,14,14],['Folha','Texto','X','Y'],(d.texts||[]).map(t=>[t.page+1,t.value,t.x,t.y]));
  add('Orientações',[27,92],['UniMap','Como editar'],[
+  ['Desenho','As abas Fluxo reproduzem as folhas em A4. Clique nas formas para editar os textos. Selecione as setas para ajustar o traçado.'],
+  ['Retorno ao UniMap','Para reimportar alterações no UniMap, atualize as abas de dados. O importador usa os valores das tabelas e ignora os desenhos.'],
   ['Importação','Mantenha os nomes das abas e colunas. Salve como .xlsx e use Importar Excel no Fluxograma Funcional.'],
   ['Cabeçalho','Edite a coluna Valor. Mantenha as chaves e o modo de desenho. Use {n} e {total} na paginação.'],
   ['Responsáveis','Na aba Responsáveis, associe cada ID a uma função. No modelo SESÉ, use os IDs separados por vírgula nas atividades.'],
@@ -123,17 +125,148 @@ function tables(d){
  if(d.logo)add('Imagem',[35],['Logo UniMap'],d.logo.match(/.{1,28000}/g).map(v=>[v]),true);
  return book;
 }
+// Cada folha tem seu próprio DrawingML. As coordenadas usam a escala A4 do editor.
+const xdr='http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+const art='http://schemas.openxmlformats.org/drawingml/2006/main';
+const emu=v=>Math.round(v*9525);
+const fill=c=>c?'<a:solidFill><a:srgbClr val="'+c+'"/></a:solidFill>':'<a:noFill/>';
+const line=(c,w=1)=>'<a:ln w="'+emu(w)+'">'+fill(c)+'</a:ln>';
+const presets={'Início / Fim':'flowChartTerminator','Atividade':'rect','Decisão':'diamond','Entrada / Saída':'parallelogram','Documento':'flowChartDocument','Display':'flowChartDisplay','Arquivo lateral':'flowChartMagneticDrum','Dados armazenados':'flowChartOnlineStorage','Conector':'ellipse','Banco de dados':'can','Input Manual':'flowChartManualInput','Mesclar':'flowChartMerge','Subprocesso':'flowChartPredefinedProcess','Nota':'leftBracket'};
+function marker(x,y){
+ const col=0,row=Math.floor(y/18);
+ return '<xdr:from><xdr:col>'+col+'</xdr:col><xdr:colOff>'+emu(x)+'</xdr:colOff><xdr:row>'+row+'</xdr:row><xdr:rowOff>'+emu(y-row*18)+'</xdr:rowOff></xdr:from>';
+}
+function figure(d,p,j,total,offset){
+ const se=!!d.sese?.active,dy=se?78:0,ink='283745';
+ let serial=p.nodes.length+10,body='';
+ function put(x,y,w,h,make){
+   x=Math.max(0,x);y=Math.max(0,y+dy);
+   const cx=emu(Math.max(0,w)),cy=emu(Math.max(0,h));
+   const ext='cx="'+cx+'" cy="'+cy+'"';
+   const xf='<a:xfrm><a:off x="'+emu(x)+'" y="'+emu(y)+'"/><a:ext '+ext+'/></a:xfrm>';
+   body+='<xdr:oneCellAnchor>'+marker(x,y)+'<xdr:ext '+ext+'/>'+make(xf,cx,cy)+'<xdr:clientData/></xdr:oneCellAnchor>';
+ }
+ function shape(name,x,y,w,h,value='',size=13,align='l',bold=false,prst='rect',edge=null,bg=null,id=++serial){
+   const lines=Array.isArray(value)?value:String(value).split('\n');
+   const point=Math.max(5,Math.min(size*.75,(h-2)*.63/lines.length));
+   const runs=lines.map(t=>'<a:p><a:pPr algn="'+align+'"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft></a:pPr><a:r><a:rPr lang="pt-BR" sz="'+Math.round(point*100)+'" b="'+Number(bold)+'">'+fill('202933')+'<a:latin typeface="Arial"/></a:rPr><a:t>'+encode(t)+'</a:t></a:r></a:p>').join('');
+   put(x,y,w,h,xf=>'<xdr:sp><xdr:nvSpPr><xdr:cNvPr id="'+id+'" name="'+encode(name)+'"/><xdr:cNvSpPr'+(edge?'':' txBox="1"')+'/></xdr:nvSpPr><xdr:spPr>'+xf+'<a:prstGeom prst="'+prst+'"><a:avLst/></a:prstGeom>'+fill(bg)+line(edge,1.2)+'</xdr:spPr><xdr:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+runs+'</xdr:txBody></xdr:sp>');
+ }
+ function rule(x,y,u,v){
+   put(x,y,u-x,v-y,xf=>'<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id="'+(++serial)+'" name="Divisão '+serial+'"/><xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr>'+xf+'<a:prstGeom prst="line"><a:avLst/></a:prstGeom>'+line(ink,1.1)+'</xdr:spPr></xdr:cxnSp>');
+ }
+ function arrow(e,i,pts){
+   if(!pts||pts.length<2)return;
+   const first=pts[0],last=pts.at(-1);
+   const index=([x,y],[u,v])=>x===u?(v<y?0:2):(u<x?1:3);
+   const a=index(first,pts[1]),b=index(last,pts.at(-2));
+   const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),x=Math.min(...xs),y=Math.min(...ys);
+   const w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+   const id=++serial;
+   put(x,y,w,h,(xf,cx,cy)=>{
+     const flip=(last[0]<first[0]?' flipH="1"':'')+(last[1]<first[1]?' flipV="1"':'');
+     const straight=w===0||h===0;
+     const geom=straight?'<a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>':
+       '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="'+cx+'" h="'+cy+'" fill="none">'+pts.map(([u,v],k)=>'<a:'+(k?'lnTo':'moveTo')+'><a:pt x="'+emu(u-x)+'" y="'+emu(v-y)+'"/></a:'+(k?'lnTo':'moveTo')+'>').join('')+'</a:path></a:pathLst></a:custGeom>';
+     if(!straight)return '<xdr:sp><xdr:nvSpPr><xdr:cNvPr id="'+id+'" name="Seta '+letters(e.a)+' para '+letters(e.b)+' · '+(i+1)+'"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr>'+xf+geom+'<a:noFill/><a:ln w="13335">'+fill(ink)+'<a:tailEnd type="triangle" w="med" len="med"/></a:ln></xdr:spPr></xdr:sp>';
+     return '<xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id="'+id+'" name="Seta '+letters(e.a)+' para '+letters(e.b)+' · '+(i+1)+'"/><xdr:cNvCxnSpPr><a:stCxn id="'+(e.a+2)+'" idx="'+a+'"/><a:endCxn id="'+(e.b+2)+'" idx="'+b+'"/></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr>'+(straight?xf.replace('<a:xfrm>','<a:xfrm'+flip+'>'):xf)+geom+'<a:ln w="13335">'+fill(ink)+'<a:tailEnd type="triangle" w="med" len="med"/></a:ln></xdr:spPr></xdr:cxnSp>';
+   });
+   if(e.tag){
+     const [sx,sy]=first,[ux,uy]=pts[1],tw=Math.max(32,e.tag.length*7+6);
+     const tx=sx===ux?sx+(sx>530?-1:1)*(tw/2+10):sx+Math.sign(ux-sx)*(tw/2+3);
+     shape('Resposta '+(i+1),Math.max(155,Math.min(638-tw,tx-tw/2)),sy===uy?sy-21:sy+Math.sign(uy-sy)*17-9,tw,18,e.tag,12,'ctr',true);
+   }
+ }
+ function field(k,x,y,w,h,size,bold=false,align='l',border=false){
+   const value=k==='pageLabel'?pageText(j,total):headValue(k);
+   ctx.font=(bold?'bold ':'')+size+'px Arial';
+   shape('Cabeçalho · '+headerNames[k],x,y,w,h,value,Math.min(size,size*(w-5)/Math.max(1,ctx.measureText(value).width)),align,bold,'rect',border?ink:null);
+ }
+ shape('Contorno',1,1-dy,898,1288+dy,'',12,'l',false,'rect',ink);
+ shape('Faixa das colunas',2,78,896,34,'',12,'l',false,'rect',null,'EDF0F4');
+ rule(1,78,899,78);rule(1,112,899,112);rule(152,78,152,1289);rule(640,78,640,1289);
+ if(se){
+   field('codeLabel',15,-70,89,27,15,true);field('code',109,-70,249,27,15);
+   field('revLabel',15,-42,89,27,15,true);field('rev',109,-42,249,27,15);
+   field('procedure',15,-7,300,32,15);field('title',326,-4,555,45,19,true,'ctr',true);
+   field('sectionTitle',15,46,708,26,15,true);field('pageLabel',724,46,159,26,13,false,'r');
+   if(d.sese.preview){field('warning',365,-69,310,27,14,true,'ctr');field('detail',365,-43,310,22,12,false,'ctr')}
+   put(730,-64,151,42,xf=>'<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(++serial)+'" name="Logo do procedimento"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr>'+xf+'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>');
+ }else{
+   field('mainLabel',14,3,610,24,12,true);field('title',14,29,610,44,20,true);
+   field('codeLabel',645,3,78,21,13,true);field('code',725,3,160,21,13,false,'r');
+   field('revLabel',645,26,78,21,13,true);field('rev',725,26,160,21,13,false,'r');field('pageLabel',645,49,240,24,13,false,'r');
+ }
+ field('ownerLabel',5,80,142,30,15,true,'ctr');field('flowLabel',158,80,475,30,15,true,'ctr');field('notesLabel',645,80,247,30,15,true,'ctr');
+ p.nodes.forEach(bound);
+ const boxes=nodeBoxes(p);
+ p.edges.forEach((e,i)=>arrow(e,i,route(e,boxes,e.a>e.b&&p.edges.some(r=>r.a===e.b&&r.b===e.a),p.nodes[e.a].kind==='Decisão',null)));
+ const ref=(n,i)=>se?(hasNote(n)?'('+(n.noteRef?.trim()||sequence(offset+p.nodes.slice(0,i).filter(hasNote).length,d.sese.noteStyle))+')':''):'('+letters(i).toLowerCase()+')';
+ p.nodes.forEach((n,i)=>{
+   const {r,h,lines}=geometry(n),x=n.x-r,y=n.y-h/2;
+   shape('Bloco '+letters(i)+' · '+symbols[n.kind],x,y,r*2,h,lines,13,'ctr',false,presets[n.kind],ink,'FFFFFF',i+2);
+   const left=se?roleRefs(n):'',right=se||n.person||n.remarks?ref(n,i):'';
+   if(left)shape('Responsável '+letters(i),x,y-20,r,18,left,12,'l',true);
+   if(right)shape('Referência '+letters(i),n.x,y-20,r,18,right,12,'r',true);
+ });
+ function column(list,x,width){
+   let cursor=124;
+   for(const e of list){
+     e.lines=wrap(e.text,width-8,13);e.height=e.lines.length*17+6;
+     e.y=Math.max(cursor,e.y);cursor=e.y+e.height+9;
+   }
+   let limit=1280;
+   for(const e of [...list].reverse()){e.y=Math.min(e.y,limit-e.height);limit=e.y-9}
+   const scale=Math.min(1,1154/Math.max(1,1280-limit));
+   for(const e of list)shape(e.key,x,1280-(1280-e.y)*scale,width,e.height*scale,e.lines,13*scale);
+ }
+ if(se)column(d.sese.roles.map((r,i)=>({text:r.name?roleCode(r,i)+' · '+r.name:'',y:125,key:'Função '+r.id})).filter(e=>e.text),10,134);
+ for(const k of se?['remarks']:['person','remarks']){
+   const entries=p.nodes.map((n,i)=>({key:(k==='remarks'?'Observação ':'Função ')+letters(i),y:n.y-22,text:n[k]?ref(n,i)+'\n'+n[k]:''})).filter(e=>e.text).sort((a,b)=>a.y-b.y);
+   column(entries,k==='remarks'?652:10,k==='remarks'?235:134);
+ }
+ (d.texts||[]).forEach((n,i)=>{if(n.page===j){const l=wrap(n.value,300,15);shape('Texto livre '+(i+1),n.x,n.y-15,Math.min(310,900-n.x),l.length*19+4,l,15)}});
+ return '<xdr:wsDr xmlns:xdr="'+xdr+'" xmlns:a="'+art+'" xmlns:r="'+rel+'">'+body+'</xdr:wsDr>';
+}
+function paper(se){
+ const rows=se?76:72;
+ return '<worksheet xmlns="'+main+'" xmlns:r="'+rel+'"><sheetPr><tabColor rgb="FF0869C8"/><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:A'+rows+'"/><sheetViews><sheetView showGridLines="0" zoomScale="85" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="13.5"/><cols><col min="1" max="1" width="128.5703125" customWidth="1"/></cols><sheetData>'+Array.from({length:rows},(_,i)=>'<row r="'+(i+1)+'" ht="13.5" customHeight="1"><c r="A'+(i+1)+'"/></row>').join('')+'</sheetData><printOptions horizontalCentered="1" verticalCentered="1"/><pageMargins left=".25" right=".25" top=".25" bottom=".25" header=".1" footer=".1"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/><drawing r:id="rId1"/></worksheet>';
+}
+
 async function exportBytes(d){
- const data=tables(d),files=[],te=new TextEncoder();
+ const se=!!d.sese?.active,pages=d.free||freePages(),files=[],te=new TextEncoder();
+ const plans=pages.map((p,j)=>({name:'Fluxo '+(j+1),drawing:figure(d,p,j,pages.length,pages.slice(0,j).reduce((n,q)=>n+q.nodes.filter(hasNote).length,0))}));
+ const data=[...plans,...tables(d)];
  const add=(name,str)=>files.push({name,data:te.encode(xml+str)});
  const link=(id,type,target)=>`<Relationship Id="rId${id}" Type="${rel}/${type}" Target="${target}"/>`;
+ const relations=items=>'<Relationships xmlns="'+pkg+'">'+items+'</Relationships>';
  const override=(name,type)=>`<Override PartName="/xl/${name}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${type}+xml"/>`;
- add('[Content_Types].xml',`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${override('workbook','sheet.main')}${override('styles','styles')}${data.map((t,i)=>override('worksheets/sheet'+(i+1),'worksheet')).join('')}</Types>`);
- add('_rels/.rels',`<Relationships xmlns="${pkg}">${link(1,'officeDocument','xl/workbook.xml')}</Relationships>`);
- add('xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets>${data.map((t,i)=>`<sheet name="${t.name}" sheetId="${i+1}" r:id="rId${i+1}"${t.hidden?' state="hidden"':''}/>`).join('')}</sheets></workbook>`);
- add('xl/_rels/workbook.xml.rels',`<Relationships xmlns="${pkg}">${data.map((t,i)=>link(i+1,'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')}${link(data.length+1,'styles','styles.xml')}</Relationships>`);
+ let ext='png';
+ if(se){
+   let uri=d.logo||seseImage;
+   if(uri.startsWith('data:image/webp')){
+     const image=new Image();image.src=uri;await image.decode();
+     const c=document.createElement('canvas');c.width=660;c.height=184;
+     c.getContext('2d').drawImage(image,0,0,c.width,c.height);uri=c.toDataURL();
+   }
+   if(uri.startsWith('data:image/jpeg'))ext='jpeg';
+   files.push({name:'xl/media/logo.'+ext,data:Uint8Array.from(atob(uri.split(',')[1]),c=>c.charCodeAt(0))});
+ }
+ const draws=plans.map((_,j)=>'<Override PartName="/xl/drawings/drawing'+(j+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join('');
+ add('[Content_Types].xml',`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="${ext}" ContentType="image/${ext}"/>${draws}${override('workbook','sheet.main')}${override('styles','styles')}${data.map((t,i)=>override('worksheets/sheet'+(i+1),'worksheet')).join('')}</Types>`);
+ add('_rels/.rels',relations(link(1,'officeDocument','xl/workbook.xml')));
+ const printAreas=plans.map((p,j)=>`<definedName name="_xlnm.Print_Area" localSheetId="${j}">'${p.name}'!$A$1:$A$${se?76:72}</definedName>`).join('');
+ add('xl/workbook.xml',`<workbook xmlns="${main}" xmlns:r="${rel}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${data.map((t,i)=>`<sheet name="${t.name}" sheetId="${i+1}" r:id="rId${i+1}"${t.hidden?' state="hidden"':''}/>`).join('')}</sheets><definedNames>${printAreas}</definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+ add('xl/_rels/workbook.xml.rels',relations(data.map((t,i)=>link(i+1,'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')+link(data.length+1,'styles','styles.xml')));
  add('xl/styles.xml',styles);
- data.forEach((t,i)=>add('xl/worksheets/sheet'+(i+1)+'.xml',worksheet(t)));
+ data.forEach((t,i)=>{
+   const id=i+1;
+   add('xl/worksheets/sheet'+id+'.xml',t.drawing?paper(se):worksheet(t));
+   if(!t.drawing)return;
+   add('xl/worksheets/_rels/sheet'+id+'.xml.rels',relations(link(1,'drawing','../drawings/drawing'+id+'.xml')));
+   add('xl/drawings/drawing'+id+'.xml',t.drawing);
+   if(se)add('xl/drawings/_rels/drawing'+id+'.xml.rels',relations(link(1,'image','../media/logo.'+ext)));
+ });
  return Zip.write(files);
 }
 function check(ok,msg){if(!ok)throw Error(msg)}
