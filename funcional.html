@@ -241,6 +241,7 @@ label[hidden],#connectExisting[hidden]{display:none}
 [data-aux] strong{font:700 21px Georgia;text-align:center;width:36px}
 [data-aux][aria-pressed=true]{outline:2px solid #117557}
 .saveGroup{display:flex}
+@media(min-width:760px) and (max-width:1620px){nav{gap:6px;padding:8px 10px}nav button{padding-inline:8px}}
 #save,#continuePage{background:#155878;color:white;border-color:#155878}
 #save{border-radius:6px 0 0 6px}
 #copyFile{border-radius:0 6px 6px 0;color:#155878;padding:4px 8px;font-size:18px}
@@ -1315,7 +1316,7 @@ function attachPaletteDrag(button,kind){
      suppressClick=true;
      d.pages=kind==='aux'?null:doc.free||freePages();d.lines=[];
      d.node=freeNode(kind,'',0,0,kind==='Conector'?84:kind==='Início / Fim'?126:164);
-     const {r,h}=geometry(d.node);
+     const {r,h}=kind==='aux'?{r:81,h:42}:geometry(d.node);
      d.preview=document.createElementNS('http://www.w3.org/2000/svg','svg');
      d.preview.classList.add('palettePreview');
      d.preview.setAttribute('viewBox',[-r-3,-h/2-3,2*r+6,h+6].join(' '));
@@ -1332,7 +1333,10 @@ function attachPaletteDrag(button,kind){
    if(d.preview){d.x=e.clientX;d.y=e.clientY;locatePaletteDrop(d)}
    cancelPaletteDrag();
    if(!d.valid)return;
-   if(kind==='aux')return editText({page:d.sheet,x:d.node.x,y:d.node.y,value:''});
+   if(kind==='aux'){
+     endDirect();cancelPick();clearWire();linking=false;el('link').textContent='Conectar';
+     return editText({page:d.sheet,x:d.node.x,y:d.node.y,value:''});
+   }
    snapshot();
    doc.free=d.pages;
    sheet=d.sheet;
@@ -1534,7 +1538,7 @@ function addPage(){
    doc.free=pages;appendSheet(pages,link);
    sheet=pages.length-1;pick=0;refresh();
    canvas.children[sheet].scrollIntoView({block:'start'});
-   el('paletteTitle').scrollIntoView({block:'nearest'});
+   el('paletteTitle').scrollIntoView({block:'start'});
  }
  next.onclick=()=>insertPage(plan);
  el('blankPage').onclick=()=>insertPage(null);
