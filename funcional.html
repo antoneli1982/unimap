@@ -411,7 +411,7 @@ function parse(raw){
  !d.steps.every(s=>fields.every(k=>k==='page'?typeof s.page==='boolean':k==='type'?kinds.includes(s.type):valid(s,k))))throw Error();
  if(d.free!==undefined&&!validFree(d.free))throw Error();
  if(!validSE(d))throw Error();
- if(d.blocks!==undefined&&(!Array.isArray(d.blocks)||!d.blocks.every(n=>Number.isInteger(n.page)&&n.page>=0&&typeof n.value==='string'&&n.value.length<=520&&n.value.trim())))throw Error('Bloco de observação inválido.');
+ if(d.blocks!==undefined&&(!Array.isArray(d.blocks)||!d.blocks.every(n=>Number.isInteger(n.page)&&n.page>=0&&(n.after===undefined||Number.isInteger(n.after)&&n.after>=0)&&typeof n.value==='string'&&n.value.length<=520&&n.value.trim())))throw Error('Bloco de observação inválido.');
  if(d.texts!==undefined&&(!Array.isArray(d.texts)||!d.texts.every(n=>Number.isInteger(n.page)&&n.page>=0&&Number.isFinite(n.x)&&Number.isFinite(n.y)&&typeof n.value==='string'&&n.value.length<=300&&n.value.trim()&&wrap(n.value,300,15).length<=60)))throw Error();
  return d;
 }
@@ -2555,34 +2555,49 @@ el('brandFile').onchange=async e=>{
 function sideArea(key,i,x,y,w,h,content,hint=''){
  return '<g class="sideField" data-field="'+key+'" data-index="'+i+'" role="button" tabindex="0" aria-label="'+(key==='block'?'Editar bloco de observação':key==='remark'?'Editar observação':key==='role'?'Editar responsável':'Editar função')+' '+(i+1)+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="transparent"/>'+content+(hint?'<g class="paperControl">'+text([hint],x+5,y+18,12,false,'start')+'</g>':'')+'</g>';
 }
+// after conta apenas notas preenchidas da folha. Os blocos livres não renumeram as referências.
+let pendingObservation=null;
 function observationColumn(rows,j,total,scale){
  const entries=[];
- let top=174;
  const add=(item,i,y,show)=>{
    if(!item&&!show)return;
    const n=doc.free?rows.nodes[i]:doc.steps[i];
    const ref=isSE()?noteCode(n):'('+letters(i).toLowerCase()+')';
-   entries.push({key:'remark',i,y,ref,lines:wrap(item,226,13)});
+   entries.push({key:'remark',i,order:item?y:Infinity,ref,lines:wrap(item,190,13)});
  };
- if(doc.free)rows.nodes.forEach((n,i)=>add(n.remarks,i,n.y-12,j===sheet&&i===pick));
- else for(const row of rows){add(doc.steps[row.index].notes,row.index,top+4,row.index===selected);top+=row.height*scale}
- (doc.blocks||[]).forEach((n,i)=>{
-   if(Math.min(n.page,total-1)===j)entries.push({key:'block',i,y:122,lines:wrap(n.value,210,13)});
- });
- entries.sort((a,b)=>a.y-b.y);
+ if(doc.free)rows.nodes.forEach((n,i)=>add(n.remarks,i,n.y,j===sheet&&i===pick));
+ else for(const row of rows)add(doc.steps[row.index].notes,row.index,row.index,row.index===selected);
+ entries.sort((a,b)=>a.order-b.order);
+ const count=entries.filter(e=>e.lines.length).length;
+ entries.forEach((e,i)=>e.order=e.lines.length?2*i+1:2*count+1);
+ const blocks=doc.blocks||[];
+ const free=(n,i,draft=false)=>{
+   if(Math.min(n.page,total-1)!==j)return;
+   const after=Math.min(n.after||0,count);
+   entries.push({key:draft?'draft':'block',i,order:2*after,lines:wrap(n.value,190,13)});
+ };
+ for(let i=0;i<=blocks.length;i++){
+   if(pendingObservation?.pos===i)free(pendingObservation.item,i,true);
+   if(i<blocks.length)free(blocks[i],i);
+ }
+ entries.sort((a,b)=>a.order-b.order);
  let cursor=122;
  for(const e of entries){
-   e.h=e.lines.length*17+(e.key==='block'?14:24);
-   e.y=Math.max(cursor,e.y);cursor=e.y+e.h+6;
+   e.h=e.key==='draft'?96:Math.max(32,e.lines.length*17+(e.key==='block'?14:27));
+   e.y=cursor;cursor+=e.h+7;
  }
- let limit=1280;
- for(const e of [...entries].reverse()){e.y=Math.min(e.y,limit-e.h);limit=e.y-6}
- const zoom=limit<116?1158/(1280-limit):1;
- const button=(key,i,x,y,label,color,sign)=>'<g class="paperControl" role="button" tabindex="0" aria-label="'+label+'" data-field="'+key+'" data-index="'+i+'"><title>'+label+'</title><circle cx="'+x+'" cy="'+y+'" r="11" fill="'+color+'"/><path d="M'+(x-5)+' '+y+'h10'+(sign?'m-5 -5v10':'')+'" stroke="white" stroke-width="2" pointer-events="none"/></g>';
- const plus=button('newBlock',j,880,95,'Adicionar bloco de observação na folha '+(j+1),'#08765e',true);
- return plus+'<g transform="translate(0 '+(1280*(1-zoom))+') scale(1 '+zoom+')">'+entries.map(({key,i,y,h,ref,lines})=>{
-   if(key==='block')return sideArea(key,i,648,y,217,h,text(lines,654,y+19,13,false,'start'))+button('removeBlock',i,880,y+14,'Excluir bloco de observação '+(i+1),'#b82234',false);
-   return sideArea(key,i,648,y,242,h,lines.length?text([ref],654,y+12,12,true,'start')+text(lines,654,y+30,13,false,'start'):'',lines.length?'':'+ Observação');
+ const zoom=Math.min(1,1158/(cursor-122||1));
+ const button=(key,i,x,y,label,color,sign,attrs='')=>'<g class="paperControl" role="button" tabindex="0" aria-label="'+label+'" data-field="'+key+'" data-index="'+i+'" '+attrs+'><title>'+label+'</title><circle cx="'+x+'" cy="'+y+'" r="11" fill="'+color+'"/><path d="M'+(x-5)+' '+y+'h10'+(sign?'m-5 -5v10':'')+'" stroke="white" stroke-width="2" pointer-events="none"/></g>';
+ const plus=button('newBlock',j,880,95,'Adicionar bloco de observação na folha '+(j+1),'#08765e',true,'data-after="'+count+'"');
+ return plus+'<g transform="translate(0 '+(122*(1-zoom))+') scale(1 '+zoom+')">'+entries.map(({key,i,y,h,ref,lines,order},idx)=>{
+   if(key==='draft')return '<rect data-draft="" x="648" y="'+y+'" width="244" height="'+h+'" fill="white"/>';
+   const area=sideArea(key,i,648,y,195,h,lines.length?(key==='block'?text(lines,653,y+20,13,false,'start'):text([ref],653,y+14,12,true,'start')+text(lines,653,y+31,13,false,'start')):'',lines.length?'':'+ Observação da atividade');
+   if(!lines.length)return area;
+   const after=Math.ceil(order/2);
+   const next=entries.slice(idx+1).find(e=>e.order===2*after&&e.key==='block');
+   const attrs='data-after="'+after+'" data-pos="'+(next?.i??blocks.length)+'"';
+   const add=button(key==='block'?'belowBlock':'belowRemark',i,857,y+16,'Adicionar abaixo da observação '+(idx+1)+' da folha '+(j+1),'#08765e',true,attrs);
+   return area+add+(key==='block'?button('removeBlock',i,882,y+16,'Excluir bloco de observação '+(i+1),'#b82234',false):'');
  }).join('')+'</g>';
 }
 function directory(){
@@ -2623,21 +2638,23 @@ function editSide(g){
    const row=canvas.children[j].querySelectorAll('[data-field="role"]');
    const field=row[row.length-1];field.scrollIntoView({block:'nearest'});return editSide(field);
  }
- const k=g.dataset.field,creating=k==='newBlock',block=creating||k==='block';
+ const k=g.dataset.field,creating=['newBlock','belowBlock','belowRemark'].includes(k),block=creating||k==='block';
  const i=+g.dataset.index;
  if(k==='removeBlock'){
    snapshot();doc.blocks.splice(i,1);refresh(selected);return;
  }
  const role=k==='role',remark=block||k==='remark';
- const item=creating?{page:j,value:''}:block?doc.blocks[i]:role?doc.sese.roles[i]:doc.free?doc.free[j].nodes[i]:doc.steps[i];
+ const item=creating?{page:j,value:'',after:+g.dataset.after}:block?doc.blocks[i]:role?doc.sese.roles[i]:doc.free?doc.free[j].nodes[i]:doc.steps[i];
  const field=block?'value':role?'name':remark?(doc.free?'remarks':'notes'):(doc.free?'person':'owner');
- const article=g.closest('article'),base=article.getBoundingClientRect(),r=(creating?article.querySelector('[data-header=notesLabel]'):g.querySelector('rect')).getBoundingClientRect();
+ const pos=creating?Number(g.dataset.pos??doc.blocks?.length??0):0;
+ if(creating){pendingObservation={pos,item};draw()}
+ const article=canvas.children[j],base=article.getBoundingClientRect(),r=(creating?article.querySelector('[data-draft]'):g.querySelector('rect')).getBoundingClientRect();
  const input=document.createElement(remark?'textarea':'input');
  input.className='sheetInput';input.maxLength=remark?520:100;input.value=item[field];
  input.setAttribute('aria-label',block?'Texto do bloco de observação':remark?'Observação na folha':'Responsável na folha');
  input.placeholder=remark?'Escreva a observação':'Nome ou função';
  const width=Math.max(r.width,remark?180:116);
- Object.assign(input.style,{left:Math.min(base.width-width-2,Math.max(0,r.left-base.left))+'px',width:width+'px',top:Math.min(base.height-(remark?104:40),(creating?r.bottom:r.top)-base.top)+'px',height:remark?'100px':'36px'});
+ Object.assign(input.style,{left:Math.min(base.width-width-2,Math.max(0,r.left-base.left))+'px',width:width+'px',top:Math.min(base.height-(remark?104:40),r.top-base.top)+'px',height:creating?r.height+'px':remark?'100px':'36px'});
  article.append(input);
  let cancel=false;
  input.onkeydown=e=>{
@@ -2648,11 +2665,13 @@ function editSide(g){
    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();input.blur();el('save').click()}
  };
  input.onblur=()=>{
-   input.remove();if(cancel||input.value===item[field])return;
+   input.remove();
+   if(creating){pendingObservation=null;if(cancel||!input.value.trim()){draw();return}}
+   if(cancel||input.value===item[field])return;
    if(block){
      if(!input.value.trim())return;
      snapshot();item.value=input.value.trim();
-     if(creating)(doc.blocks??=[]).push(item);
+     if(creating)(doc.blocks??=[]).splice(pos,0,item);
      refresh(selected);
      const idx=doc.blocks.indexOf(item);
      canvas.children[j]?.querySelector('[data-field="block"][data-index="'+idx+'"]')?.scrollIntoView({block:'nearest'});
@@ -2662,6 +2681,7 @@ function editSide(g){
    if(!role){if(doc.free){sheet=j;pick=i}else selected=i}
    refresh(selected);
  };
+ if(creating)input.scrollIntoView({block:'nearest'});
  input.focus({preventScroll:true});input.select();
 }
 const sideSelector='[data-field],[data-minus],[data-addrole],[data-assign]';
@@ -2759,7 +2779,7 @@ if(returnDemo){
 refresh();
 if(!demo&&!returnDemo)startMenu();
 </script>
-<script src="excel.js?v=5"></script>
+<script src="excel.js?v=6"></script>
 <script src="revisao.js?v=3"></script>
-<script src="assistente.js?v=fluxoana4"></script>
+<script src="assistente.js?v=fluxoana5"></script>
 </html>
