@@ -147,7 +147,9 @@ const root=host.attachShadow({mode:'open'});
 root.innerHTML=`<style>
 *{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}
 button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #268cde;outline-offset:1px}
-#launch{position:fixed;right:17px;bottom:42px;z-index:39;display:flex;align-items:center;gap:7px;background:#0b1529;color:#fff;padding:4px 14px 4px 4px;border:1px solid #568ebf;border-radius:40px;box-shadow:0 5px 17px #0c254939;font-size:13px;font-weight:600}
+#dock{position:fixed;right:17px;bottom:42px;z-index:39;display:flex;align-items:center;gap:8px}
+#pdf{display:flex;align-items:center;gap:8px;text-decoration:none;color:#123958;background:#fff;border:1px solid #acc7dc;box-shadow:0 4px 14px #10203824;border-radius:28px;padding:9px 14px;font:600 13px/1.2 "Segoe UI",sans-serif}#pdf svg{color:#b7283b}#pdf:hover{background:#edf6ff;border-color:#1472cc}#pdf small{display:block;color:#536678;font-size:11px;font-weight:400;margin-top:2px}
+#launch{display:flex;align-items:center;gap:7px;background:#0b1529;color:#fff;padding:4px 14px 4px 4px;border:1px solid #568ebf;border-radius:40px;box-shadow:0 5px 17px #0c254939;font-size:13px;font-weight:600}
 img{width:46px;height:46px;border-radius:50%;object-fit:cover}#launch:hover{border-color:#44ece7;box-shadow:0 0 0 3px #26c6da55}
 dialog{position:fixed;inset:auto 16px 16px auto;margin:0;padding:0;width:min(430px,96vw);height:min(670px,94dvh);max-height:96dvh;max-width:98vw;color:#192f46;border:none;border-radius:19px;box-shadow:0 14px 64px #09172f50;background:#f3f7fb;font:14px/1.45 "Segoe UI",Arial,sans-serif;text-align:left}
 dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#12274140}
@@ -162,12 +164,12 @@ h3,p{margin:0 0 8px}h3{font-size:16px}p:last-child{margin:0}.case{padding:9px 11
 article button{display:block;width:100%;text-align:left;margin-top:6px}summary{font-weight:600;padding:8px 0;cursor:pointer}
 form{border-top:1px solid #d7e4ee}input{flex:1;min-width:0;padding:10px;border-radius:9px;border:1px solid #9eb5ca;background:#fff;color:#10253e}
 form button,nav button:first-child{background:#12685e;color:white;border-color:#12685e}
-@media(max-width:700px){#launch span{display:none}#launch{padding:0;right:8px;bottom:52px}dialog{right:2vw;bottom:2dvh}}
-@media print{#launch,dialog,dialog[open]{display:none!important}}
+@media(max-width:700px){#dock{right:8px;bottom:52px}#launch span,#pdf span{display:none}#launch{padding:0}#pdf{padding:11px}dialog{right:2vw;bottom:2dvh}}
+@media print{#dock,dialog,dialog[open]{display:none!important}}
 </style>
-<button id="launch" aria-label="Abrir IA offline do UniMap"><img alt=""><span>IA offline</span></button>
-<dialog aria-label="Assistente UniMap"><header><img alt=""><div><strong>UniMap IA</strong><small>● Offline · consulta local</small></div><button id="clear">Limpar</button><button id="close" aria-label="Fechar assistente">✕</button></header>
-<nav></nav><main role="log" aria-live="polite"></main><form><input aria-label="Pergunte ao UniMap" placeholder="Digite sua dúvida…" maxlength="360" required autocomplete="off"><button>Perguntar</button></form></dialog>`;
+<div id="dock"><a id="pdf" href="Apostila_UniMap.pdf" download="Apostila_UniMap.pdf" aria-label="Baixar apostila em PDF" title="Baixar apostila em PDF"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2h9l5 5v14H5zM14 2v6h5M12 10v7m-3-3 3 3 3-3"/></svg><span>Baixar apostila<small>PDF</small></span></a><button id="launch" title="Dona Fluxoana · IA offline" aria-label="Abrir Dona Fluxoana"><img alt=""><span>Dona Fluxoana</span></button></div>
+<dialog aria-label="Dona Fluxoana"><header><img alt=""><div><strong>Dona Fluxoana</strong><small>● Offline · consulta local</small></div><button id="clear">Limpar</button><button id="close" aria-label="Fechar assistente">✕</button></header>
+<nav></nav><main role="log" aria-live="polite"></main><form><input aria-label="Pergunte à Dona Fluxoana" placeholder="Digite sua dúvida…" maxlength="360" required autocomplete="off"><button>Perguntar</button></form></dialog>`;
 const get=s=>root.querySelector(s),box=get('dialog'),log=get('main'),input=get('input');
 root.querySelectorAll('img').forEach(img=>img.src=brain);
 const add=(parent,tag,txt,cls='')=>{const n=document.createElement(tag);n.textContent=txt;n.className=cls;parent.append(n);return n};
@@ -265,6 +267,10 @@ function ask(t){
  if(!t.trim())return;
  add(log,'article',t,'user');
  const q=clean(t);
+ if(/apostila|baixar manual/.test(q)){
+ const n=block('Apostila UniMap','O guia ilustrado reúne os dois editores e os exercícios de aplicação.');
+ btn(n,'Baixar apostila em PDF',()=>get('#pdf').click());return;
+ }
  if(/^(oi|ola|bom dia|boa tarde|ajuda|menu|guia|temas)$/.test(q))return topics();
  if(/^(como chegar|caminho (ate|para)|localizar|buscar|procurar|encontrar)\b/.test(q))return routeHelp(t);
  if(/^(minha etapa|etapa selecionada|analisar etapa|analise a etapa|esta caixa|caixa selecionada)/.test(q))return diagnose(true,t);
@@ -290,7 +296,7 @@ function reset(){
 const nav=get('nav');
 if(mode!=='G'){btn(nav,'Analisar fluxo',()=>diagnose());btn(nav,'Minha etapa',()=>diagnose(true))}
 btn(nav,'Temas',topics);
-if(location.protocol==='file:')btn(nav,'PDF',()=>window.open('Apostila_UniMap.pdf','_blank','noopener'));
+btn(nav,'Apostila PDF',()=>get('#pdf').click());
 function open(){if(last===null&&log.children.length===1)log.scrollTop=0;if(!box.open)box.showModal();input.focus()}
 get('#launch').onclick=open;get('#clear').onclick=reset;get('#close').onclick=()=>box.close();
 box.addEventListener('keydown',e=>e.stopPropagation());
@@ -298,6 +304,7 @@ get('form').onsubmit=e=>{e.preventDefault();const t=input.value;input.value='';a
 reset();
 if(functional){
  const start=document.getElementById('startFlow');
- const help=btn(start,'Consultar IA offline',open);help.style.color='#086657';
+ const help=btn(start,'Consultar Dona Fluxoana',open);help.style.color='#086657';
+ btn(start,'Baixar apostila em PDF',()=>get('#pdf').click());
 }
 })();
