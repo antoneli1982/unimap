@@ -3,10 +3,10 @@
 'use strict';
 const manual=`
 #G|Escolha do editor|Qual desenho resolve sua dúvida?|Antes de abrir o editor, escreva em uma frase qual resultado a próxima pessoa precisa conseguir com o desenho.
-Qual editor escolher?|diferença bpmn funcional categoria formato escolher modelo|Para orientar a execução em uma folha A4, escolha Fluxograma Funcional. Para mostrar como áreas e sistemas trocam trabalho, abra BPMN.|Para ensinar a conferir um lote, use o funcional. Para combinar o retorno da Qualidade à Logística, desenhe raias.
+Qual editor escolher?|diferença bpmn funcional vsm categoria formato escolher modelo|Para orientar a execução em uma folha A4, escolha Fluxograma Funcional. Para mostrar como áreas e sistemas trocam trabalho, abra BPMN. Para medir esperas, takt e gargalos do fornecedor ao cliente, abra Mapa VSM.|Para ensinar a conferir um lote, use o funcional. Para combinar o retorno da Qualidade à Logística, desenhe raias.
 Como começar um fluxo?|começar iniciar criar primeiro passo mapear montar|Defina o fato que inicia o trabalho, a entrega final e quem recebe essa entrega. Desenhe primeiro um caso sem exceções. Depois inclua desvios e retornos.|Do recebimento da lista até a confirmação do saldo, registre quem confere, quem movimenta e quem lança.
 Como escrever uma etapa?|nome verbo descrição texto ação boas práticas|Use verbo e objeto. Separe ações quando muda o responsável, o sistema ou a evidência. Reserve uma pergunta com resposta verificável para cada decisão.|Troque “Material” por “Contar volumes”. Se outra pessoa registra o total, crie “Registrar quantidade” na etapa seguinte.
-Como trocar de editor?|categorias voltar converter migrar compatibilidade|Salve o original antes de usar Categorias. Cada editor possui formato próprio. Para representar o mesmo processo no outro, reconstrua as etapas e confira cada ligação.|Guarde o procedimento em .unimap.json e a colaboração em .bpm. Use o mesmo código de processo nos dois.
+Como trocar de editor?|categorias voltar converter migrar compatibilidade|Salve o original antes de usar Categorias. Cada editor possui formato próprio. Para representar o mesmo processo em outro, reconstrua as etapas e confira cada ligação.|Guarde o procedimento em .unimap.json, a colaboração em .bpm e o mapa de valor em .vsm.json. Use o mesmo código de processo em todos.
 #G|Assistente local|Como consultar a Dona Fluxoana|Clique no cérebro ao lado de Baixar apostila. A consulta usa a base instalada e os dados disponíveis no editor. Nenhum comando de ajuda grava alterações no desenho.
 Posso usar sem internet?|offline internet instalar instalação privacidade ia inteligência artificial cérebro dados local|Extraia a pasta completa do pacote e abra index.html no navegador. Mantenha os arquivos JS ao lado das páginas. O assistente pesquisa localmente, sem chave, conta ou envio das perguntas a um servidor.|Antes de sair da rede, abra o pacote, faça uma pergunta e salve uma cópia de teste. O site publicado precisa de rede para carregar do zero.
 Como faço uma pergunta?|ajuda conversar duvida pergunta exemplo perguntas|Digite uma dúvida por vez. Inclua o nome do comando e o que esperava. Clique em um assunto sugerido para detalhar. Peça “outro exemplo” ou digite “Localizar” e o nome de uma etapa para ver uma rota até ela.|Em vez de “não funciona”, pergunte “Como encaixar um processo na seta?” ou “Por que minha decisão ficou sem saída?”.
@@ -89,7 +89,7 @@ Como salvar o funcional?|salvar computador máquina local pasta abrir arquivo js
 Como salvar o BPMN?|salvar abrir bpm arquivo restaurar recuperar modelo salvar como|Use Ctrl+S para salvar .bpm e Ctrl+Shift+S para Salvar como. Abra com Ctrl+O ou solte o .bpm no editor. O formato de trabalho .bpm é diferente da exportação de intercâmbio .bpmn.|Antes de enviar o arquivo, reabra a cópia e confira diagramas, participantes e uma ligação de retorno.
 Como publicar o BPMN?|exportar publicar bpmn pdf png svg xpdl html documentação todos diagramas|Em Publicar, escolha PNG para imagem, SVG para vetor, PDF para leitura ou impressão e HTML para documentação. Para intercâmbio, avalie BPMN 2.0 ou XPDL. Verifique se escolheu um diagrama ou todos.|Para integrar com outro sistema, teste o arquivo no destino. Compare nomes, decisões e ramos. Preserve o .bpm para continuar editando.
 Como controlar revisões?|versão controle alteração histórico aprovação auditoria evidência|Dê nome, código e revisão aos arquivos. Registre o motivo da alteração, o responsável e o teste feito. Guarde o editável junto da saída que foi conferida. Controle o acesso na pasta da equipe.|Use pastas separadas para revisão em análise e revisão liberada. A indicação de prévia no exemplo SESÉ não equivale a aprovação.
-#G|Verificação|Do alerta ao teste de mesa|Nos dois editores, use Revisar fluxo. O funcional examina as folhas do documento. O BPMN considera o diagrama ativo. Repita a análise nas outras abas.
+#G|Verificação|Do alerta ao teste de mesa|No BPMN e no funcional, use Revisar fluxo. No VSM, use Revisar VSM. O funcional examina as folhas do documento. O BPMN considera o diagrama ativo. Repita a análise nas outras abas.
 Por que aparece sem entrada?|alerta sem entrada órfão isolado desconectado sentido início|Abra o alerta e verifique se uma seta chega à caixa. Se existe uma seta, siga a sequência até o início e confira o sentido. Em outras folhas, confira o par de conectores.|Duas tarefas conectadas apenas entre si formam um grupo isolado. Ligue a primeira ao caminho de entrada adequado.
 Por que aparece sem saída?|alerta sem saída fim impossível ciclo infinito travado repetição caminho|Procure a próxima ação ou um fim legítimo. Em um ciclo, localize a condição que permite sair. Se a tarefa depende de resposta externa, registre o responsável pela espera e o destino da exceção.|“Recontar” retorna à conferência. Com a contagem correta, o fluxo precisa chegar ao registro e ao encerramento.
 Como percorrer o fluxo?|simular percorrer testar caminho roteiro validação teste mesa histórico|Em Revisar fluxo, abra Percorrer fluxo, escolha um início e siga uma saída por vez. Repita para cada alternativa. A navegação não executa condições, não integra sistemas e não sincroniza ramos paralelos.|Teste uma aprovação direta, uma reprovação seguida de correção e um caso que exige encaminhamento. Registre o resultado de cada teste.
@@ -138,6 +138,25 @@ for(const [title,keys,answer,example] of [
  const card={title,keys,answer,example,sec:pageHelp,words:terms(title+' '+keys),head:terms(title)};
  cards.push(card);pageHelp.items.push(card);
 }
+const vsmHelp=[
+ ['VSM · começar e medir',[
+ ['O que é o VSM?','vsm mapa fluxo valor value stream mapping mapeamento serve para que é quando usar','O Mapa de Fluxo de Valor mostra material, informação e tempo do fornecedor ao cliente. Ele separa o tempo em que o item é trabalhado do tempo em que espera. Use para decidir onde melhorar, antes de detalhar procedimentos.','Um volume com 6 minutos de trabalho pode levar 6 dias para chegar à linha. O mapa mostra em qual ponto ele fica parado.'],
+ ['Como começar um VSM?','iniciar criar novo mapa vsm primeiro passo família demanda jornada','Escolha uma família de itens com etapas parecidas. Em Dados gerais, informe demanda, turnos, duração e paradas. Depois percorra o fluxo no local, do cliente ao fornecedor, e registre processos e esperas.','Comece por “Peças em embalagem descartável”. Itens que seguem outra rota merecem outro mapa.'],
+ ['Como inserir um processo no VSM?','adicionar inserir processo etapa caixa vsm mais mover duplicar excluir ordem','Clique no + sobre a linha do tempo, no ponto em que o processo entra. Selecione a caixa para preencher o painel. Mover leva junto a espera anterior. Ao excluir, as duas esperas vizinhas são reunidas.','Entre “Transbordar” e “Armazenar”, clique no + e escreva “Identificar volume”.'],
+ ['Como medir o tempo de ciclo?','tempo ciclo tc cronometrar segundos medir postos unidades por ciclo cronoanálise','Digite segundos por ciclo de um posto. Se o ciclo entrega várias unidades, preencha Unidades por ciclo. Se há postos iguais trabalhando juntos, preencha Postos em paralelo e mantenha o T/C de um deles.','A empilhadeira leva 140 s para guardar um pallet com 4 volumes: T/C 140 e 4 unidades por ciclo.'],
+ ['Como registrar esperas e estoque?','estoque espera inventário fila triângulo quantidade dias horas parado fifo supermercado contínuo','Clique no triângulo entre os processos. Escolha o tipo de ligação e informe quantidade contada, dias úteis ou horas úteis. A quantidade é dividida pela demanda diária. Registre zero quando não há espera.','1.300 volumes parados com demanda de 480 por dia equivalem a 2,7 dias úteis.']]],
+ ['VSM · ler e melhorar',[
+ ['Como o takt é calculado?','takt time cálculo demanda tempo disponível ritmo fórmula','Takt é o tempo útil por dia dividido pela demanda por dia. O tempo útil é a duração do turno menos as paradas programadas, vezes os turnos. Quebras não entram nesse desconto: use Disponibilidade no processo.','Dois turnos de 480 min com 60 min de paradas dão 50.400 s. Para 480 volumes, o takt é 105 s.'],
+ ['Como é calculado o lead time?','lead time agregação valor pce eficiência cálculo dias úteis processamento','Lead time soma as esperas e os tempos de ciclo, em dias úteis. A agregação divide o tempo que agrega valor por esse total. Se faltar algum dado, o resultado aparece como parcial.','Para comparar com um prazo em dias corridos, converta pelo calendário da operação.'],
+ ['O que é o gargalo no VSM?','gargalo ocupação capacidade restrição balanceamento carga vermelho','É o processo com maior ocupação, já com perdas, trocas, turnos e dedicação. Acima de 100% ele não atende à demanda. Abra Balanceamento para comparar todos com o takt.','Um processo com T/C menor pode ser o gargalo se parar muito ou atender outras famílias.'],
+ ['Como fazer o estado futuro?','estado futuro atual comparar comparação puxador kanban supermercado fifo proposta','Clique em + Estado futuro. A cópia preserva o atual. Defina o processo puxador, troque estoques empurrados por fluxo contínuo, FIFO ou supermercado e ajuste os tempos. Abra Comparação para ver a diferença.','Una transbordo e identificação em fluxo contínuo e veja a espera entre eles cair a zero.'],
+ ['Como registrar melhorias no VSM?','kaizen ação plano melhoria explosão estrela responsável prazo','Selecione o processo ou a espera e use + Ação de melhoria. A estrela aparece no mapa e a ação entra em Plano de ação, com responsável, prazo e situação.','“Kit de troca pronto no posto”, com o líder do transbordo, para o dia 20.'],
+ ['Como revisar riscos no VSM?','revisar falha risco alerta vsm erro dados faltando analisar','Revisar VSM separa falhas, riscos e dados a completar. Clique no item para ir ao ponto do mapa. Os limites são referências de triagem e não substituem as metas da operação.','Ocupação de 93% aparece como risco: uma parada curta já forma fila.'],
+ ['Como salvar ou exportar o VSM?','salvar abrir exportar excel png svg pdf imprimir vsm arquivo','Salvar no computador grava o .vsm.json editável. Exportar Excel gera tabelas com fórmulas. PNG e SVG levam o desenho. Imprimir / PDF monta páginas A4 ou A3 na horizontal. O Excel não volta para o editor.','Guarde o .vsm.json junto do PDF aprovado. O rascunho do navegador não acompanha você em outra máquina.']]]];
+for(const [name,items] of vsmHelp){
+ const sec={mode:'V',name,items:[]};sections.push(sec);
+ for(const [title,keys,answer,example] of items){const card={title,keys,answer,example,sec,words:terms(title+' '+keys),head:terms(title)};cards.push(card);sec.items.push(card)}
+}
 const insertHelp=cards.find(c=>c.title==='Como adicionar uma página?');
 pageHelp.items.splice(2,0,insertHelp);
 function pageIntent(query){
@@ -156,8 +175,8 @@ const weight=new Map(vocab.map(t=>[t,Math.log(1+cards.length/(1+cards.filter(c=>
 function rank(query,mode){
  const q=terms(query);
  if(!q.length)return [];
- const pageTitle=pageIntent(query);
- const use=q.includes('bpmn')?'B':q.includes('funcional')?'F':mode;
+ const use=q.includes('bpmn')?'B':q.includes('funcional')?'F':q.includes('vsm')?'V':mode;
+ const pageTitle=use==='V'?'':pageIntent(query);
  return cards.map(c=>{
  let score=0,hits=0;
  for(const w of q){
@@ -167,7 +186,7 @@ function rank(query,mode){
  if(pageTitle===c.title)return {c,score:100};
  if(!hits)return null;
  if(c.head.length&&c.head.every(t=>q.includes(t)))score+=2;
- const preferred=(
+ const preferred=use==='V'?(q.some(t=>['salvar','exportar','imprimir','excel','pdf','png'].includes(t))?'Como salvar ou exportar o VSM?':''):(
  q.some(t=>t==='visio'||t==='vsdx')?'Como abrir no Microsoft Visio?':
  use!=='B'&&q.includes('auxiliar')?'Como escrever fora da caixa?':
  use!=='B'&&q.some(t=>['pagina','folha'].includes(t))&&q.includes('criar')?pageHelp.items[0].title:
@@ -189,10 +208,10 @@ function rank(query,mode){
  return {c,score};
  }).filter(x=>x&&x.score>1.05).sort((a,b)=>b.score-a.score).map(x=>x.c);
 }
-const functional=typeof reviewFunctional==='function', mode=functional?'F':new URLSearchParams(location.search).get('editor')==='bpmn'?'B':'G';
-const brain=document.querySelector(functional?'header b img':'#uniLogo').src;
+const functional=typeof reviewFunctional==='function', valueMap=typeof reviewVSM==='function', standalone=functional||valueMap, mode=valueMap?'V':functional?'F':new URLSearchParams(location.search).get('editor')==='bpmn'?'B':'G';
+const brain=document.querySelector(standalone?'header b img':'#uniLogo').src;
 const host=document.createElement('div');host.id='uniHelp';host.style.cssText='margin-left:auto;flex:none';
-document.querySelector(functional?'body > header':mode==='B'?'#titlebar':'#categories header').append(host);
+document.querySelector(standalone?'body > header':mode==='B'?'#titlebar':'#categories header').append(host);
 const root=host.attachShadow({mode:'open'});
 root.innerHTML=`<style>
 *{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}
@@ -252,7 +271,7 @@ function answer(c,more=[]){
  const n=block(c.title,c.answer);
  if(pageHelp.items.includes(c))showPageButtons(n);
  add(n,'p',c.example,'case');
- const label={B:'BPMN',F:'Funcional',G:'UniMap'}[c.sec.mode];
+ const label={B:'BPMN',F:'Funcional',V:'VSM',G:'UniMap'}[c.sec.mode];
  add(n,'small',label+' · '+c.sec.name);
  const k=functional&&kinds.find(k=>symbols[k]===c.title);
  if(k)btn(n,'Ver o símbolo no fluxo',()=>openExample(k));
@@ -266,9 +285,9 @@ function topics(){
  }
 }
 function diagnose(focus=false,query=''){
- if(functional&&document.getElementById('startFlow').open)return block('Abra um fluxo primeiro','Feche a ajuda e escolha um exemplo, um arquivo ou o rascunho. Depois clique no cérebro para consultar o desenho.');
+ if(standalone&&document.getElementById('startFlow').open)return block('Abra um fluxo primeiro','Feche a ajuda e escolha um exemplo, um arquivo ou o rascunho. Depois clique no cérebro para consultar o desenho.');
  if(mode==='G')return answer(cards[0]);
- const report=functional?reviewFunctional(true):reviewBpmn(true);
+ const report=valueMap?reviewVSM(true):functional?reviewFunctional(true):reviewBpmn(true);
  const {nodes,links,notes,locate}=report;
  const goto=n=>{box.close();locate(n)};
  const name=clean(query),match=nodes.find(n=>clean(n.label).length>3&&name.includes(clean(n.label)));
@@ -279,19 +298,19 @@ function diagnose(focus=false,query=''){
  add(n,'p','Entradas: '+(selected.ins.map(e=>e.to.label||e.to.name).join(', ')||'nenhuma'));
  for(const e of selected.out)btn(n,(e.tag||'Seguir')+' → '+e.to.name,()=>goto(e.to));
  for(const a of notes.filter(a=>a.n===selected))add(n,'p',a.text,'case');
- const c=cards.find(c=>c.title===selected.kind)||rank(selected.kind,mode)[0];
+ const c=!valueMap&&cards.find(c=>c.title===selected.kind)||rank(selected.kind,mode)[0];
  if(c)btn(n,'Como usar · '+c.title,()=>answer(c));
  return;
  }
  const count=(v,one,many)=>v+' '+(v===1?one:many);
  const jumps=links.filter(e=>functional&&String(e.a).split('/')[0]!==String(e.b).split('/')[0]).length;
- const n=block('Análise do '+(functional?'fluxo':'diagrama ativo'),[count(nodes.length,'elemento','elementos'),count(links.length-jumps,'seta','setas'),jumps?count(jumps,'continuação entre folhas','continuações entre folhas'):'',count(notes.length,'alerta','alertas')].filter(Boolean).join(' · '));
- add(n,'p',count(report.starts.length,'início','inícios')+' e '+count(report.ends.length,'fim','finais')+'. '+(notes.length?'Confira os pontos abaixo.':'Nenhum alerta automático. Teste também os casos de exceção.'),'case');
- const review=()=>{box.close();if(functional)reviewFunctional();else reviewBpmn()};
- btn(n,'Percorrer fluxo e ver todos os alertas',review);
+ const n=block('Análise do '+(valueMap?'mapa de valor':functional?'fluxo':'diagrama ativo'),[count(nodes.length,'elemento','elementos'),count(links.length-jumps,'seta','setas'),jumps?count(jumps,'continuação entre folhas','continuações entre folhas'):'',count(notes.length,'alerta','alertas')].filter(Boolean).join(' · '));
+ if(valueMap)add(n,'p',report.summary,'case');else add(n,'p',count(report.starts.length,'início','inícios')+' e '+count(report.ends.length,'fim','finais')+'. '+(notes.length?'Confira os pontos abaixo.':'Nenhum alerta automático. Teste também os casos de exceção.'),'case');
+ const review=()=>{box.close();if(valueMap)reviewVSM();else if(functional)reviewFunctional();else reviewBpmn()};
+ btn(n,valueMap?'Ver todos os alertas':'Percorrer fluxo e ver todos os alertas',review);
  for(const a of notes.slice(0,10))if(a.n)btn(n,a.n.name+' • '+a.text,()=>goto(a.n));else add(n,'p',a.text);
  if(notes.length>10)add(n,'p','Exibindo os primeiros 10 alertas.');
- add(n,'p','A análise verifica a estrutura. Valide as regras com quem executa o processo.');
+ add(n,'p',valueMap?'A análise usa os números informados. Valide as medições com quem executa o processo.':'A análise verifica a estrutura. Valide as regras com quem executa o processo.');
 }
 function findPath(report,target){
  const queue=[...report.starts],parent=new Map(queue.map(n=>[n,null]));
@@ -310,8 +329,8 @@ function findPath(report,target){
  return [];
 }
 function routeHelp(q){
- if(mode==='G'||(functional&&document.getElementById('startFlow').open))return block('Abra um desenho','Escolha o editor e abra um modelo para procurar uma etapa.');
- const report=functional?reviewFunctional(true):reviewBpmn(true);
+ if(mode==='G'||(standalone&&document.getElementById('startFlow').open))return block('Abra um desenho','Escolha o editor e abra um modelo para procurar uma etapa.');
+ const report=valueMap?reviewVSM(true):functional?reviewFunctional(true):reviewBpmn(true);
  const what=clean(q).replace(/^(como chegar|caminho|localizar|buscar|procurar|encontrar)\b/,'').replace(/^(\s+(ate|para|a|ao|em|na|no|etapa|caixa|tarefa|o|de|do|da))(?=\s)/g,'').trim();
  const words=terms(what);
  const matches=report.nodes.filter(n=>what&&(clean(n.label)===what||(words.length&&words.every(w=>terms(n.label).includes(w)))));
@@ -333,7 +352,7 @@ function ask(t){
  add(log,'article',t,'user');
  const q=clean(t);
  if(/apostila|baixar manual/.test(q)){
- const n=block('Apostila UniMap','O guia ilustrado reúne os dois editores e os exercícios de aplicação.');
+ const n=block('Apostila UniMap','O guia ilustrado reúne BPMN, Fluxograma Funcional e os exercícios de aplicação. Para o VSM, consulte Temas.');
  btn(n,'Baixar apostila em PDF',()=>get('#pdf').click());return;
  }
  if(/^(oi|ola|bom dia|boa tarde|ajuda|menu|guia|temas)$/.test(q))return topics();
@@ -357,7 +376,8 @@ function reset(){
  const n=block('Como posso ajudar?','Consulte a base local ou confira o desenho aberto. As perguntas ficam nesta janela. O assistente não altera as etapas.');
  if(mode!=='G')add(n,'p','Para seguir uma rota, escreva “Localizar” e parte do nome de uma etapa.','case');
  if(mode==='F')btn(n,pageHelp.items[0].title,()=>answer(pageHelp.items[0]));
- for(const i of mode==='B'?[40,48,52,66]:mode==='F'?[72,73,20,22]:[0,1,4,5])btn(n,cards[i].title,()=>answer(cards[i]));
+ if(mode==='V')for(const c of vsmHelp[0][1].slice(0,2).concat(vsmHelp[1][1].slice(0,3)))btn(n,c[0],()=>answer(cards.find(x=>x.title===c[0])));
+ else for(const i of mode==='B'?[40,48,52,66]:mode==='F'?[72,73,20,22]:[0,1,4,5])btn(n,cards[i].title,()=>answer(cards[i]));
 }
 const nav=get('nav');
 if(mode!=='G'){btn(nav,'Analisar fluxo',()=>diagnose());btn(nav,'Minha etapa',()=>diagnose(true))}
@@ -368,7 +388,7 @@ get('#launch').onclick=open;get('#clear').onclick=reset;get('#close').onclick=()
 box.addEventListener('keydown',e=>e.stopPropagation());
 get('form').onsubmit=e=>{e.preventDefault();const t=input.value;input.value='';ask(t);input.focus()};
 reset();
-if(functional){
+if(standalone){
  const start=document.getElementById('startFlow');
  const help=btn(start,'Consultar Dona Fluxoana',open);help.style.color='#086657';
  btn(start,'Baixar apostila em PDF',()=>get('#pdf').click());
